@@ -2,13 +2,13 @@ import pandas as pd
 from pathlib import Path
 import numpy as np
 
-CURRENT_MASTER = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\bagic_changes\\CURRENT MASTER BAGIC.csv"
-NEW_MASTER = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\bagic_changes\\zoop_jan_data(Sheet 1).csv"
+CURRENT_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\bagic current master.csv"
+NEW_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\Zoop_data_march(Sheet 1).csv"
 REPORT_XLSX = "diff_report_bagic.xlsx"
 FINAL_CSV = "final_bagic_clean_data.csv"
 
 def load_and_normalize_new(new_path: str) -> pd.DataFrame:
-    df = pd.read_csv(new_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="utf-8")
+    df = pd.read_csv(new_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="latin1")
     df.columns = df.columns.str.strip().str.lower()
     rename_map = {
         'vehicle_code': '_id',
@@ -56,7 +56,7 @@ def load_and_normalize_new(new_path: str) -> pd.DataFrame:
     return df[keep_cols]
 
 def load_current(current_path: str) -> pd.DataFrame:
-    df = pd.read_csv(current_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="utf-8")
+    df = pd.read_csv(current_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="latin1")
     if "_id" not in df.columns:
         raise KeyError("Current master is missing the '_id' column.")
 
@@ -142,6 +142,10 @@ def main():
         
     current = to_int_cols(current, ['cc', 'gvw', 'seatingCapacity'])
     new = to_int_cols(new, ['cc', 'gvw', 'seatingCapacity'])
+    
+    # --- Deduplicate before processing, keeping the latest/newest entries ---
+    current = current.drop_duplicates(subset=['_id'], keep='last')
+    new = new.drop_duplicates(subset=['_id'], keep='last')
     
     new = apply_vehicle_rules(new)
     
