@@ -190,9 +190,9 @@ def assemble_and_save(untouched_rows, updated_rows, new_rows, final_cols, output
 def main():
     """Main function to run the data processing pipeline."""
     # Configuration
-    new_master_path = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\icic_lombard_changes\\output1.csv"
-    current_master_path = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\icic_lombard_changes\\current master icici lombard.csv"
-    output_path = 'icic sheet 13-01-2026_version2.csv'
+    new_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output1.csv"
+    current_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\icici_current master.csv"
+    output_path = 'icic sheet 12-03-2026_version2.csv'
     report_path = 'gvw_vehicleType_updates.csv'
     final_cols = [
         '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',

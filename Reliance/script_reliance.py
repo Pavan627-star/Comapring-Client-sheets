@@ -11,28 +11,33 @@ from openpyxl.styles import PatternFill
 # 'sub_category_col' is the column to be used for 'vehicleSubCategory'.
 NEW_MASTER_FILES_CONFIG = {
     'misc_d': {
-        'path': 'MISC D MASTER_01122025.xlsx',
+        'path': 'MISC-D.xlsx',
         'id_col': 'Model_ID_PK',
         'sub_category_col': 'Vehicle_Segment_Name',
     },
     'cv': {
-        'path': 'CV MASTER_01122025_1.xlsx',
-        'id_col': 'Model_ID_PK/ variant_id',
+        'path': 'GCV.xlsx',
+        'id_col': 'Model_ID_PK',
         'sub_category_col': None, # No sub-category in this file
     },
     'pvt_car': {
-        'path': '4W 2W MASTER_01122025 1.xlsx',
-        'id_col': 'Model_ID_PK/ variant_id',
+        'path': 'PVT Car.xlsx',
+        'id_col': 'Model_ID_PK',
+        'sub_category_col': None,
+    },
+    'tw': {
+        'path': 'TW.xlsx',
+        'id_col': 'Model_ID_PK',
+        'sub_category_col': None,
+    } ,
+    "taxi": {
+        'path': 'PCV.xlsx',
+        'id_col': 'Model_ID_PK',
         'sub_category_col': None,
     }
-    # 'pcv_tw': {
-    #     'path': 'PCV TW MMV Master.xlsx',
-    #     'id_col': 'Model_ID_PK',
-    #     'sub_category_col': None,
-    # },
 }
 
-CURRENT_MASTER_FILE = 'current master reliance.csv'
+CURRENT_MASTER_FILE = 'reliance_current_master.csv'
 FINAL_MASTER_OUTPUT = 'final_updated_reliance_master.csv'
 HIGHLIGHTED_OUTPUT_FILE = 'reliance_comparison_highlighted.xlsx'
 
@@ -67,7 +72,7 @@ def process_master_files():
         new_rows_filtered = pd.DataFrame({
             '_id': new_master_df[config['id_col']],
             'make': new_master_df.get('Make_Name'),
-            'make_id': new_master_df.get('Make_ID_FK', new_master_df.get('Make_ID_PK')),
+            'make_id': new_master_df.get('Make_id_pk'),
             'model': new_master_df.get('Model_Name'),
             'model_id': new_master_df.get('Model_Tac_Code'),
             'variant': new_master_df.get('Variance'),
@@ -101,10 +106,7 @@ def process_master_files():
 
     # --- Update Logic ---
     for col in ['cc', 'gvw', 'seatingCapacity', 'min_seatingCapacity', 'max_seatingCapacity', 'fuel', 'make', 'make_id', 'model', 'model_id', 'variant']:
-        merged_update[col] = merged_update.apply(
-            lambda row: row[f'{col}_new'] if pd.notna(row[f'{col}_new']) else row[f'{col}_old'],
-            axis=1
-        )
+        merged_update[col] = merged_update[f'{col}_new'].fillna(merged_update[f'{col}_old'])
 
     # Special GVW logic
     merged_update["gvw"] = merged_update.apply(
@@ -131,12 +133,12 @@ def process_master_files():
     ]
     final_master = merged_update[final_cols].drop_duplicates("_id", keep="first").reset_index(drop=True)
 
-    # Vehicle Type transformation
-    final_master.loc[final_master["vehicleType"].str.upper() == "GCV", "vehicleType"] = ""
-    final_master.loc[final_master["vehicleType"].str.strip() == "Misc-D", "vehicleType"] = "M"
-    final_master.loc[final_master["vehicleType"].str.strip() == "Pvt. Car", "vehicleType"] = ""
-    final_master.loc[final_master["vehicleType"].str.strip() == "PCV", "vehicleType"] = "T"
-    final_master.loc[final_master["vehicleType"].str.strip() == "Two-Wheeler", "vehicleType"] = ""
+    # Vehicle Type transformation - handle NaN values safely
+    final_master.loc[final_master["vehicleType"].fillna('').str.upper() == "GCV", "vehicleType"] = ""
+    final_master.loc[final_master["vehicleType"].fillna('').str.strip() == "Misc-D", "vehicleType"] = "M"
+    final_master.loc[final_master["vehicleType"].fillna('').str.strip() == "Pvt. Car", "vehicleType"] = ""
+    final_master.loc[final_master["vehicleType"].fillna('').str.strip() == "PCV", "vehicleType"] = "T"
+    final_master.loc[final_master["vehicleType"].fillna('').str.strip() == "Two-Wheeler", "vehicleType"] = ""
 
 
     # --- Save final master file ---
