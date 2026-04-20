@@ -65,14 +65,6 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
             df['vehicle model code'].astype(str).str.strip()
         )
 
-    # Add vehicleType based on vehicle class code
-    if 'vehicle class code' in df.columns:
-        df['vehicleType'] = ''
-        df.loc[df['vehicle class code'] == '35', 'vehicleType'] = 'M'
-        df.loc[df['vehicle class code'] == '63', 'vehicleType'] = 'T'
-        df.loc[df['vehicle class code'] == '65', 'vehicleType'] = 'T'
-        df.loc[df['vehicle class code'] == '68', 'vehicleType'] = 'TWT'
-
     # Rename columns first to handle 'gross vehicle weight' to 'gvw'
     rename_map = {
         "manufacturer": "make",
@@ -88,19 +80,8 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     rename_applied = {k: v for k, v in rename_map.items() if k in df.columns}
     df = df.rename(columns=rename_applied)
 
-    # If 'gvw' is not present after renaming (meaning 'gross vehicle weight' was not in original)
-    # then initialize it and apply vehicle class code based assignments
     if 'gvw' not in df.columns:
         df['gvw'] = ''
-        df.loc[df['class_code'] == '35', 'gvw'] = '2'
-        df.loc[df['class_code'] == '37', 'gvw'] = '0'
-        df.loc[df['class_code'] == '45', 'gvw'] = '0'
-        df.loc[df['class_code'] == '63', 'gvw'] = '0'
-        df.loc[df['class_code'] == '64', 'gvw'] = '1'
-        df.loc[df['class_code'] == '65', 'gvw'] = '0'
-        df.loc[df['class_code'] == '67', 'gvw'] = '1'
-        df.loc[df['class_code'] == '68', 'gvw'] = '0'
-        # class_code 60 and 62: keep gvw as-is from source data
 
     # keep required columns
     keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw', 'seatingCapacity', 'vehicleType',
@@ -239,16 +220,21 @@ def main():
     final_clean_data.loc[final_clean_data['fuel'].str.lower() == 'battery', 'fuel'] = 'Electric'
 
     # Rules 2-11: override gvw and vehicleType based on class_code
-    # class_code 60 and 62 gvw is kept as-is; all others get a fixed value
-    gvw_by_code = {'35': 2, '37': 0, '45': 0, '63': 0, '64': 1, '65': 0, '67': 1, '68': 0}
-    vehicle_type_by_code = {'35': 'M', '63': 'T', '65': 'T', '68': 'TWT'}
-
-    for code, val in gvw_by_code.items():
-        final_clean_data.loc[final_clean_data['class_code'] == code, 'gvw'] = val
+    # class_code 60 and 62: gvw kept as-is
+    final_clean_data.loc[final_clean_data['class_code'] == '35', 'gvw'] = 2
+    final_clean_data.loc[final_clean_data['class_code'] == '37', 'gvw'] = 0
+    final_clean_data.loc[final_clean_data['class_code'] == '45', 'gvw'] = 0
+    final_clean_data.loc[final_clean_data['class_code'] == '63', 'gvw'] = 0
+    final_clean_data.loc[final_clean_data['class_code'] == '64', 'gvw'] = 1
+    final_clean_data.loc[final_clean_data['class_code'] == '65', 'gvw'] = 0
+    final_clean_data.loc[final_clean_data['class_code'] == '67', 'gvw'] = 1
+    final_clean_data.loc[final_clean_data['class_code'] == '68', 'gvw'] = 0
 
     final_clean_data['vehicleType'] = ''
-    for code, val in vehicle_type_by_code.items():
-        final_clean_data.loc[final_clean_data['class_code'] == code, 'vehicleType'] = val
+    final_clean_data.loc[final_clean_data['class_code'] == '35', 'vehicleType'] = 'M'
+    final_clean_data.loc[final_clean_data['class_code'] == '63', 'vehicleType'] = 'T'
+    final_clean_data.loc[final_clean_data['class_code'] == '65', 'vehicleType'] = 'T'
+    final_clean_data.loc[final_clean_data['class_code'] == '68', 'vehicleType'] = 'TWT'
 
     print("Final Clean Data Count:", len(final_clean_data))
 
