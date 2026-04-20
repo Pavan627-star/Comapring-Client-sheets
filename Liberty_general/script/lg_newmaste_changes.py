@@ -1,11 +1,51 @@
+"""
+Liberty General – Master Reconciliation Script
+===============================================
+This script compares a current vehicle master (CSV) against an updated new master
+(Excel) provided by Liberty General.
+
+What it does:
+  1. Loads & normalises the new master Excel:
+       - Builds a unique _id key from vehicle class code + manufacturer code + model code.
+       - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.).
+       - Derives vehicleType and gvw from vehicle class code where not already present.
+  2. Loads the current master CSV (already in the standard column format).
+  3. Identifies:
+       - new_rows    : records in the new master that are absent from the current master.
+       - deleted_rows: records in the current master that are absent from the new master.
+       - common rows : matched on _id; updates cc, fuel, seatingCapacity from new master;
+                       updates gvw only when the new value is >= 3.
+  4. Applies business rules to the final combined dataset:
+       - Fuel value "Battery" (any case) is replaced with "Electric".
+       - vehicleType and gvw are overridden based on class_code:
+
+           class_code | gvw        | vehicleType
+           -----------+------------+------------
+           35         | 2          | M
+           37         | 0          | (blank)
+           45         | 0          | (blank)
+           60         | keep as-is | (blank)
+           62         | keep as-is | (blank)
+           63         | 0          | T
+           64         | 1          | (blank)
+           65         | 0          | T
+           67         | 1          | (blank)
+           68         | 0          | TWT
+  5. Outputs:
+       - final_liberty_general_clean_data.csv  – the cleaned, reconciled master.
+       - diff_report_liberty_general.xlsx       – diff sheets: new rows, deleted rows,
+         mismatches per field (cc, fuel, seatingCapacity, vehicleType, gvw), raw merge,
+         and the final clean data.
+"""
+
 import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\Liberty_general\\script\\currnet master liberty general.csv"   
-NEW_MASTER = "C:\\Users\\Pavan\\Desktop\\Comparison client sheets\\Liberty_general\\script\\LGI_Make Model Variant Master_14.01.2026_Zoop.xlsx"            
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\Libert_General_Current.csv.csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\Make Model Variant Master_18.04.2026_Zoop.xlsx"            
 REPORT_XLSX = "diff_report_liberty_general.xlsx"
-FINAL_CSV = "final_liberty_general_clean_data.csv"
+FINAL_CSV = "final_liberty_general_clean_data_NEW.csv"
 
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
@@ -41,7 +81,9 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
         "cubic capacity": "cc",
         "fuel type": "fuel",
         "gross vehicle weight": "gvw",
-        "seating capacity": "seatingCapacity"
+        "seating capacity": "seatingCapacity",
+        "vehicle class desc": "veh_class_desc",
+        "vehicle class code": "class_code"
     }
     rename_applied = {k: v for k, v in rename_map.items() if k in df.columns}
     df = df.rename(columns=rename_applied)
@@ -50,17 +92,19 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     # then initialize it and apply vehicle class code based assignments
     if 'gvw' not in df.columns:
         df['gvw'] = ''
-        df.loc[df['vehicle class code'] == '35', 'gvw'] = '2'
-        df.loc[df['vehicle class code'] == '63', 'gvw'] = '0'
-        df.loc[df['vehicle class code'] == '68', 'gvw'] = '0'
-        df.loc[df['vehicle class code'] == '37', 'gvw'] = '0'
-        df.loc[df['vehicle class code'] == '45', 'gvw'] = '0'
-        df.loc[df['vehicle class code'] == '60', 'gvw'] = '1'
-        df.loc[df['vehicle class code'] == '64', 'gvw'] = '1'
-        df.loc[df['vehicle class code'] == '67', 'gvw'] = '1'
+        df.loc[df['class_code'] == '35', 'gvw'] = '2'
+        df.loc[df['class_code'] == '37', 'gvw'] = '0'
+        df.loc[df['class_code'] == '45', 'gvw'] = '0'
+        df.loc[df['class_code'] == '63', 'gvw'] = '0'
+        df.loc[df['class_code'] == '64', 'gvw'] = '1'
+        df.loc[df['class_code'] == '65', 'gvw'] = '0'
+        df.loc[df['class_code'] == '67', 'gvw'] = '1'
+        df.loc[df['class_code'] == '68', 'gvw'] = '0'
+        # class_code 60 and 62: keep gvw as-is from source data
 
     # keep required columns
-    keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw', 'seatingCapacity', 'vehicleType']
+    keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw', 'seatingCapacity', 'vehicleType',
+                 'veh_class_desc', 'class_code']
     for c in keep_cols:
         if c not in df.columns:
             df[c] = pd.NA
@@ -83,7 +127,7 @@ def load_current(current_path: Path) -> pd.DataFrame:
                 raise KeyError("Current master missing _id and no code columns to build it.")
 
     keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw',
-                 'vehicleType', 'seatingCapacity']
+                 'vehicleType', 'seatingCapacity', 'veh_class_desc', 'class_code']
     for c in keep_cols:
         if c not in df.columns:
             df[c] = pd.NA
@@ -161,7 +205,8 @@ def main():
         '_id',
         'make_old', 'model_old', 'variant_old',
         'cc_old', 'fuel_old', 'gvw_old', 'vehicleType_old', 'seatingCapacity_old',
-        'cc_new', 'fuel_new', 'gvw_new', 'seatingCapacity_new'
+        'cc_new', 'fuel_new', 'gvw_new', 'seatingCapacity_new',
+        'veh_class_desc_new', 'class_code_new'
     ]].copy()
 
     corrected_old['cc'] = corrected_old['cc_new']
@@ -170,9 +215,12 @@ def main():
     corrected_old['gvw'] = corrected_old.apply(
         lambda r: r['gvw_new'] if int(r['gvw_new']) >= 3 else int(r['gvw_old']), axis=1)
     corrected_old['vehicleType'] = corrected_old['vehicleType_old']
+    corrected_old['veh_class_desc'] = corrected_old['veh_class_desc_new']
+    corrected_old['class_code'] = corrected_old['class_code_new']
     corrected_old_final = corrected_old[[
         '_id', 'make_old', 'model_old', 'variant_old',
-        'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity'
+        'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
+        'veh_class_desc', 'class_code'
     ]].rename(columns={
         'make_old': 'make',
         'model_old': 'model',
@@ -181,10 +229,27 @@ def main():
 
     new_only_final = new_only[[
         '_id', 'make', 'model', 'variant',
-        'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity'
+        'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
+        'veh_class_desc', 'class_code'
     ]].copy()
 
     final_clean_data = pd.concat([corrected_old_final, new_only_final], ignore_index=True)
+
+    # Rule 1: Battery fuel → Electric
+    final_clean_data.loc[final_clean_data['fuel'].str.lower() == 'battery', 'fuel'] = 'Electric'
+
+    # Rules 2-11: override gvw and vehicleType based on class_code
+    # class_code 60 and 62 gvw is kept as-is; all others get a fixed value
+    gvw_by_code = {'35': 2, '37': 0, '45': 0, '63': 0, '64': 1, '65': 0, '67': 1, '68': 0}
+    vehicle_type_by_code = {'35': 'M', '63': 'T', '65': 'T', '68': 'TWT'}
+
+    for code, val in gvw_by_code.items():
+        final_clean_data.loc[final_clean_data['class_code'] == code, 'gvw'] = val
+
+    final_clean_data['vehicleType'] = ''
+    for code, val in vehicle_type_by_code.items():
+        final_clean_data.loc[final_clean_data['class_code'] == code, 'vehicleType'] = val
+
     print("Final Clean Data Count:", len(final_clean_data))
 
     # Save CSV
