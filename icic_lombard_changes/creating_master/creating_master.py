@@ -4,8 +4,8 @@ import numpy as np
 def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
-        new_master_raw = pd.read_csv(new_master_path)
-        current_master = pd.read_csv(current_master_path)
+        new_master_raw = pd.read_csv(r"C:\\mapper\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output1.csv")
+        current_master = pd.read_csv(r"C:\\Users\\Mansi\\Downloads\\ICIC_current_master.csv")
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
@@ -111,24 +111,28 @@ def apply_update_logic(merged_updates):
         mask = (merged_updates['CLASS_CODE_new'] == 24) & (merged_updates['carSegment_new'].notna())
         merged_updates.loc[mask, 'vehicleType'] = merged_updates.loc[mask, 'carSegment_new']
 
-    # Class-specific rules
-    is_class_35 = merged_updates['CLASS_CODE_new'] == 35
-    merged_updates.loc[is_class_35, 'vehicleType'] = 'M'
-    merged_updates.loc[is_class_35, 'gvw'] = 2
+        # Class-specific rules
+        is_class_35 = merged_updates['CLASS_CODE_new'] == 35
+        merged_updates.loc[is_class_35, 'vehicleType'] = 'M'
+        merged_updates.loc[is_class_35, 'gvw'] = 2
 
-    is_class_41 = merged_updates['CLASS_CODE_new'] == 41
-    exception_mask = is_class_41 & (merged_updates['NO_OF_WHEELS_new'] == 3) & (merged_updates['gvw_new'] == 1)
-    merged_updates.loc[exception_mask, 'vehicleType'] = np.nan
-    merged_updates.loc[exception_mask, 'gvw'] = 1
-    
-    general_class_41_mask = is_class_41 & ~exception_mask
-    merged_updates.loc[general_class_41_mask, 'gvw'] = 0
-    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] == 2), 'vehicleType'] = 'TWT'
-    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] != 2), 'vehicleType'] = 'T'
+        is_class_41 = merged_updates['CLASS_CODE_new'] == 41
+        exception_mask = is_class_41 & (merged_updates['NO_OF_WHEELS_new'] == 3) & (merged_updates['gvw_new'] == 1)
+        merged_updates.loc[exception_mask, 'vehicleType'] = np.nan
+        merged_updates.loc[exception_mask, 'gvw'] = 1
+        
+        general_class_41_mask = is_class_41 & ~exception_mask
+        merged_updates.loc[general_class_41_mask, 'gvw'] = 0
+        merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] == 2), 'vehicleType'] = 'TWT'
+        merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] >= 4), 'vehicleType'] = 'T'
 
-    is_class_45 = merged_updates['CLASS_CODE_new'] == 45
-    merged_updates.loc[is_class_45, 'vehicleType'] = np.nan
-    merged_updates.loc[is_class_45, 'gvw'] = 0
+        is_class_45 = merged_updates['CLASS_CODE_new'] == 45
+        merged_updates.loc[is_class_45, 'vehicleType'] = np.nan
+        merged_updates.loc[is_class_45, 'gvw'] = 0
+
+        is_class_37 = merged_updates['CLASS_CODE_new'] == 37
+        merged_updates.loc[is_class_37, 'vehicleType'] = np.nan
+        merged_updates.loc[is_class_37, 'gvw'] = 0
 
     return merged_updates
 
@@ -192,7 +196,7 @@ def main():
     # Configuration
     new_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output1.csv"
     current_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\icici_current master.csv"
-    output_path = 'icic sheet 12-03-2026_version2.csv'
+    output_path = 'icic sheet updated_version2.csv'
     report_path = 'gvw_vehicleType_updates.csv'
     final_cols = [
         '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',
