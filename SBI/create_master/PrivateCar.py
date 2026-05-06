@@ -2,16 +2,26 @@ from pathlib import Path
 
 import pandas as pd
 
-MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Make_4W.xlsx"
-MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Model_4W.xlsx"
-VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Variant_4W.xlsx"
+# MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Make_4W.xlsx"
+# MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Model_4W.xlsx"
+# VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PMCAR001_Private Car\SBI_T_Variant_4W.xlsx"
 
-MAKE_SHEET = "SBI_T_Make_4W"
-MODEL_SHEET = "SBI_T_Model_4W"
-VARIANT_SHEET = "SBI_T_Variant_4W"
+MAKE_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\PVT CAR_SBI_T_Make_4W (13).xlsx"
+MODEL_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\PVT CAR_SBI_T_Model_4W (14).xlsx"
+VARIANT_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\PVT CAR_SBI_T_Variant_4W (24).xlsx"
+
+# MAKE_SHEET = "SBI_T_Make_4W"
+# MODEL_SHEET = "SBI_T_Model_4W"
+# VARIANT_SHEET = "SBI_T_Variant_4W"
+
+MAKE_SHEET = "TableRecordSheet1"
+MODEL_SHEET = "TableRecordSheet1"
+VARIANT_SHEET = "TableRecordSheet1"
 
 SOURCE_TAG = "PrivateCar"
-OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "PrivateCar_master.csv"
+# OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "PrivateCar_master.csv"
+
+OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "PrivateCar_master_5th_May.csv"
 
 MAKE_COLS = {
     "Make_Name": "make",
@@ -22,7 +32,7 @@ MODEL_COLS = {
     "Make_ID": "make_id",
     "Model_Name": "model",
     "Model_ID": "model_id",
-    "Vehicle_Segment": "body_type",
+    # "Vehicle_Segment": "body_type",
 }
 
 VARIANT_COLS = {
