@@ -2,16 +2,27 @@ from pathlib import Path
 
 import pandas as pd
 
-MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_MAKE.xlsx"
-MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_MODEL.xlsx"
-VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_VARIANTS.xlsx"
+# MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_MAKE.xlsx"
+# MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_MODEL.xlsx"
+# VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVGC01_GCV\SBI_T_CMVGC_VARIANTS.xlsx"
 
-MAKE_SHEET = "SBI_T_CMVGC_MAKE"
-MODEL_SHEET = "SBI_T_CMVGC_MODEL"
-VARIANT_SHEET = "SBI_T_CMVGC_VARIANTS"
+MAKE_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\GCV_SBI_T_CMVGC_MAKE (18).xlsx"
+MODEL_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\GCV_SBI_T_CMVGC_MODEL (16).xlsx"
+VARIANT_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\GCV_SBI_T_CMVGC_VARIANTS (31).xlsx"
+
+
+# MAKE_SHEET = "SBI_T_CMVGC_MAKE"
+# MODEL_SHEET = "SBI_T_CMVGC_MODEL"
+# VARIANT_SHEET = "SBI_T_CMVGC_VARIANTS"
+
+MAKE_SHEET = "TableRecordSheet1"
+MODEL_SHEET = "TableRecordSheet1"
+VARIANT_SHEET = "TableRecordSheet1"
 
 SOURCE_TAG = "GCV"
-OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "GCV_master.csv"
+# OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "GCV_master.csv"
+OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "GCV_master_5th_May.csv"
+
 
 MAKE_COLS = {
     "DESCRIPTION": "make",

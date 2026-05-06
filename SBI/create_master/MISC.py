@@ -2,16 +2,25 @@ from pathlib import Path
 
 import pandas as pd
 
-MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_MAKE.xlsx"
-MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_MOD.xlsx"
-VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_VARIANT.xlsx"
+# MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_MAKE.xlsx"
+# MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_MOD.xlsx"
+# VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\CMVMI01_MISD\SBI_T_MM_VARIANT.xlsx"
 
-MAKE_SHEET = "SBI_T_MM_MAKE"
-MODEL_SHEET = "SBI_T_MM_MOD"
-VARIANT_SHEET = "SBI_T_MM_VARIANT"
+MAKE_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\MISD_SBI_T_MM_MAKE (8).xlsx"
+MODEL_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\MISD_SBI_T_MM_MOD (7).xlsx"
+VARIANT_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\MISD_SBI_T_MM_VARIANT (8).xlsx"
+
+# MAKE_SHEET = "SBI_T_MM_MAKE"
+# MODEL_SHEET = "SBI_T_MM_MOD"
+# VARIANT_SHEET = "SBI_T_MM_VARIANT"
+
+MAKE_SHEET = "TableRecordSheet1"
+MODEL_SHEET = "TableRecordSheet1"
+VARIANT_SHEET = "TableRecordSheet1"
 
 SOURCE_TAG = "MISC"
-OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "MISC_master.csv"
+# OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "MISC_master.csv"
+OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "MISC_master_5th_May.csv"
 
 MAKE_COLS = {
     "DESCRIPTION": "make",

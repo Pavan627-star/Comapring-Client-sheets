@@ -3,14 +3,15 @@ from pathlib import Path
 import pandas as pd
 
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
-COMBINED_FILE = OUTPUT_DIR / "SBI_master_with IDS.csv"
+# COMBINED_FILE = OUTPUT_DIR / "SBI_master_with IDS.csv"
+COMBINED_FILE = OUTPUT_DIR / "SBI_master_with IDS_5th_May.csv"
 
 MASTER_FILES = [
-    "PrivateCar_master.csv",
-    "Two_wheeler_master.csv",
-    "GCV_master.csv",
-    "PCV_master.csv",
-    "MISC_master.csv",
+    "PrivateCar_master_5th_May.csv",
+    "Two_wheeler_master_5th_May.csv",
+    "GCV_master_5th_May.csv",
+    "PCV_master_5th_May.csv",
+    "MISC_master_5th_May.csv",
 ]
 
 PREFIX_MAP = {

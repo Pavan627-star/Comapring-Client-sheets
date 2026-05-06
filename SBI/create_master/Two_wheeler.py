@@ -2,16 +2,26 @@ from pathlib import Path
 
 import pandas as pd
 
-MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_Make_2W.xlsx"
-MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_Model_2W.xlsx"
-VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_2W_VARIANT.xlsx"
+# MAKE_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_Make_2W.xlsx"
+# MODEL_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_Model_2W.xlsx"
+# VARIANT_FILE = r"C:\Users\Mansi\Downloads\CMVGC01_GCV\PM2W001_Two Wheeler\SBI_T_2W_VARIANT.xlsx"
 
-MAKE_SHEET = "SBI_T_Make_2W"
-MODEL_SHEET = "SBI_T_Model_2W"
-VARIANT_SHEET = "SBI_T_2W_VARIANT"
+MAKE_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\TW_SBI_T_Make_2W (11).xlsx"
+MODEL_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\TW_SBI_T_Model_2W (12).xlsx"
+VARIANT_FILE = r"C:\Users\Mansi\Downloads\SBI\SBI\TW_SBI_T_2W_VARIANT (13).xlsx"
+
+# MAKE_SHEET = "SBI_T_Make_2W"
+# MODEL_SHEET = "SBI_T_Model_2W"
+# VARIANT_SHEET = "SBI_T_2W_VARIANT"
+
+MAKE_SHEET = "TableRecordSheet1"
+MODEL_SHEET = "TableRecordSheet1"
+VARIANT_SHEET = "TableRecordSheet1"
 
 SOURCE_TAG = "Two_Wheeler"
-OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "Two_wheeler_master.csv"
+# OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "Two_wheeler_master.csv"
+
+OUTPUT_FILE = Path(__file__).resolve().parent.parent / "output" / "Two_wheeler_master_5th_May.csv"
 
 MAKE_COLS = {
     "Make_Name": "make",
