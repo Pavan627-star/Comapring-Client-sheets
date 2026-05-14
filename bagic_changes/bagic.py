@@ -2,8 +2,8 @@ import pandas as pd
 from pathlib import Path
 import numpy as np
 
-CURRENT_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\bagic current master.csv"
-NEW_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\Zoop_data_march(Sheet 1).csv"
+CURRENT_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\current master bagic.csv"
+NEW_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\zoop_data(Sheet 1).csv"
 REPORT_XLSX = "diff_report_bagic.xlsx"
 FINAL_CSV = "final_bagic_clean_data.csv"
 
