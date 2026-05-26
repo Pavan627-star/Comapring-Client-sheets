@@ -4,13 +4,8 @@ import numpy as np
 def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
-<<<<<<< HEAD
-        new_master_raw = pd.read_csv(r"D:\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
-        current_master = pd.read_csv(r"D:\\Comapring-Client-sheets\\icic_lombard_changes\\creating_master\\icic lombard current master (2).csv")
-=======
         new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
         current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\ICIC_current.csv")
->>>>>>> d0b896e9d547b0a0cc40288366b22f0ce0b0ba3e
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
