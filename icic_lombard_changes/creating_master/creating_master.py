@@ -5,7 +5,7 @@ def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
         new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
-        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\ICIC_current.csv")
+        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\current_icic.csv")
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
@@ -82,6 +82,39 @@ def identify_changes(current_master, new_master):
     print("-" * 30)
     return ids_to_add, ids_to_delete, ids_to_update
 
+def apply_class_code_rules(df, class_col, wheels_col, carseg_col='carSegment_new'):
+    """Sets vehicleType and gvw on `df` based on CLASS_CODE-driven rules.
+
+    Writes always go to the final `vehicleType` and `gvw` columns. The *_col
+    args name the columns to read from (which differ between the update path —
+    where new values live in `_new` columns — and the add path, where they
+    have already been renamed to their final names).
+    """
+    if carseg_col in df.columns:
+        mask_24 = (df[class_col] == 24) & (df[carseg_col].notna())
+        df.loc[mask_24, 'vehicleType'] = df.loc[mask_24, carseg_col]
+
+    is_35 = df[class_col] == 35
+    df.loc[is_35, 'vehicleType'] = 'M'
+    df.loc[is_35, 'gvw'] = 2
+
+    is_41 = df[class_col] == 41
+    exception = is_41 & (df[wheels_col] == 3)
+    df.loc[exception, 'vehicleType'] = np.nan
+    df.loc[exception, 'gvw'] = 1
+
+    general_41 = is_41 & ~exception
+    df.loc[general_41, 'gvw'] = 0
+    df.loc[general_41 & (df[wheels_col] == 2), 'vehicleType'] = 'TWT'
+    df.loc[general_41 & (df[wheels_col] >= 4), 'vehicleType'] = 'T'
+
+    for klass in (45, 37):
+        mask = df[class_col] == klass
+        df.loc[mask, 'vehicleType'] = np.nan
+        df.loc[mask, 'gvw'] = 0
+
+    return df
+
 def apply_update_logic(merged_updates):
     """Applies business rules to update records."""
     # Basic field updates
@@ -106,33 +139,12 @@ def apply_update_logic(merged_updates):
         merged_updates['seatingCapacity']
     )
 
-    # Vehicle type updates based on CLASS_CODE
-    # Class 24 needs carSegment_new; the rest only need CLASS_CODE_new.
-    if 'carSegment_new' in merged_updates.columns:
-        mask = (merged_updates['CLASS_CODE_new'] == 24) & (merged_updates['carSegment_new'].notna())
-        merged_updates.loc[mask, 'vehicleType'] = merged_updates.loc[mask, 'carSegment_new']
-
-    is_class_35 = merged_updates['CLASS_CODE_new'] == 35
-    merged_updates.loc[is_class_35, 'vehicleType'] = 'M'
-    merged_updates.loc[is_class_35, 'gvw'] = 2
-
-    is_class_41 = merged_updates['CLASS_CODE_new'] == 41
-    exception_mask = is_class_41 & (merged_updates['NO_OF_WHEELS_new'] == 3) & (merged_updates['gvw_new'] == 1)
-    merged_updates.loc[exception_mask, 'vehicleType'] = np.nan
-    merged_updates.loc[exception_mask, 'gvw'] = 1
-
-    general_class_41_mask = is_class_41 & ~exception_mask
-    merged_updates.loc[general_class_41_mask, 'gvw'] = 0
-    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] == 2), 'vehicleType'] = 'TWT'
-    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] >= 4), 'vehicleType'] = 'T'
-
-    is_class_45 = merged_updates['CLASS_CODE_new'] == 45
-    merged_updates.loc[is_class_45, 'vehicleType'] = np.nan
-    merged_updates.loc[is_class_45, 'gvw'] = 0
-
-    is_class_37 = merged_updates['CLASS_CODE_new'] == 37
-    merged_updates.loc[is_class_37, 'vehicleType'] = np.nan
-    merged_updates.loc[is_class_37, 'gvw'] = 0
+    # Vehicle type / gvw updates based on CLASS_CODE
+    apply_class_code_rules(
+        merged_updates,
+        class_col='CLASS_CODE_new',
+        wheels_col='NO_OF_WHEELS_new',
+    )
 
     return merged_updates
 
@@ -159,9 +171,11 @@ def process_changes(current_master, new_master, ids_to_add, ids_to_delete, ids_t
         'NO_OF_WHEELS_new': 'NO_OF_WHEELS', 'gvw_new': 'gvw', 'CLASS_CODE_new': 'CLASS_CODE'
     })
     rows_to_add['vehicleType'] = None
-    if 'carSegment_new' in rows_to_add.columns:
-        mask = (rows_to_add['CLASS_CODE'] == 24) & (rows_to_add['carSegment_new'].notna())
-        rows_to_add.loc[mask, 'vehicleType'] = rows_to_add.loc[mask, 'carSegment_new']
+    apply_class_code_rules(
+        rows_to_add,
+        class_col='CLASS_CODE',
+        wheels_col='NO_OF_WHEELS',
+    )
 
     # Untouched rows
     untouched_rows = master_after_deletions[~master_after_deletions['_id'].isin(ids_to_update)]
@@ -195,9 +209,9 @@ def main():
     """Main function to run the data processing pipeline."""
     # Configuration
     new_master_path = "C:\\Users\\Mansi\\Downloads\\output_new.csv"
-    current_master_path = "C:\\Users\\Mansi\\Downloads\\ICIC_current.csv"
-    output_path = 'icic sheet updated_version2_18th_may.csv'
-    report_path = 'gvw_vehicleType_updates_18th_may.csv'
+    current_master_path = "C:\\Users\\Mansi\\Downloads\\current_icic.csv"
+    output_path = 'icic sheet updated_version2_26th_may.csv'
+    report_path = 'gvw_vehicleType_updates_26th_may.csv'
     final_cols = [
         '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',
         'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
@@ -219,7 +233,7 @@ def main():
     final_clean_data = assemble_and_save(untouched, updated, additions, final_cols, output_path, report_path)
 
     # Generate Excel Diff Report
-    REPORT_XLSX = 'diff_report.xlsx'
+    REPORT_XLSX = '26th_May_diff_report.xlsx'
 
     deleted_rows = current_master[current_master['_id'].isin(ids_to_delete)]
     new_only_final = new_master[new_master['_id'].isin(ids_to_add)]
