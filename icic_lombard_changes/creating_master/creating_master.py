@@ -4,8 +4,13 @@ import numpy as np
 def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
+<<<<<<< HEAD
         new_master_raw = pd.read_csv(r"D:\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
         current_master = pd.read_csv(r"D:\\Comapring-Client-sheets\\icic_lombard_changes\\creating_master\\icic lombard current master (2).csv")
+=======
+        new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
+        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\ICIC_current.csv")
+>>>>>>> d0b896e9d547b0a0cc40288366b22f0ce0b0ba3e
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
@@ -58,7 +63,7 @@ def standardize_new_master(new_master_raw):
         'carSegment_new': new_master_raw.get('carSegment')
     })
     
-    numeric_cols = ['cc_new', 'seatingCapacity_new', 'gvw_new', 'NO_OF_WHEELS_new']
+    numeric_cols = ['cc_new', 'seatingCapacity_new', 'gvw_new', 'NO_OF_WHEELS_new', 'CLASS_CODE_new']
     new_master[numeric_cols] = new_master[numeric_cols].apply(pd.to_numeric, errors='coerce')
     
     print("--- Data Standardization ---")
@@ -107,32 +112,32 @@ def apply_update_logic(merged_updates):
     )
 
     # Vehicle type updates based on CLASS_CODE
+    # Class 24 needs carSegment_new; the rest only need CLASS_CODE_new.
     if 'carSegment_new' in merged_updates.columns:
         mask = (merged_updates['CLASS_CODE_new'] == 24) & (merged_updates['carSegment_new'].notna())
         merged_updates.loc[mask, 'vehicleType'] = merged_updates.loc[mask, 'carSegment_new']
 
-        # Class-specific rules
-        is_class_35 = merged_updates['CLASS_CODE_new'] == 35
-        merged_updates.loc[is_class_35, 'vehicleType'] = 'M'
-        merged_updates.loc[is_class_35, 'gvw'] = 2
+    is_class_35 = merged_updates['CLASS_CODE_new'] == 35
+    merged_updates.loc[is_class_35, 'vehicleType'] = 'M'
+    merged_updates.loc[is_class_35, 'gvw'] = 2
 
-        is_class_41 = merged_updates['CLASS_CODE_new'] == 41
-        exception_mask = is_class_41 & (merged_updates['NO_OF_WHEELS_new'] == 3) & (merged_updates['gvw_new'] == 1)
-        merged_updates.loc[exception_mask, 'vehicleType'] = np.nan
-        merged_updates.loc[exception_mask, 'gvw'] = 1
-        
-        general_class_41_mask = is_class_41 & ~exception_mask
-        merged_updates.loc[general_class_41_mask, 'gvw'] = 0
-        merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] == 2), 'vehicleType'] = 'TWT'
-        merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] >= 4), 'vehicleType'] = 'T'
+    is_class_41 = merged_updates['CLASS_CODE_new'] == 41
+    exception_mask = is_class_41 & (merged_updates['NO_OF_WHEELS_new'] == 3) & (merged_updates['gvw_new'] == 1)
+    merged_updates.loc[exception_mask, 'vehicleType'] = np.nan
+    merged_updates.loc[exception_mask, 'gvw'] = 1
 
-        is_class_45 = merged_updates['CLASS_CODE_new'] == 45
-        merged_updates.loc[is_class_45, 'vehicleType'] = np.nan
-        merged_updates.loc[is_class_45, 'gvw'] = 0
+    general_class_41_mask = is_class_41 & ~exception_mask
+    merged_updates.loc[general_class_41_mask, 'gvw'] = 0
+    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] == 2), 'vehicleType'] = 'TWT'
+    merged_updates.loc[general_class_41_mask & (merged_updates['NO_OF_WHEELS_new'] >= 4), 'vehicleType'] = 'T'
 
-        is_class_37 = merged_updates['CLASS_CODE_new'] == 37
-        merged_updates.loc[is_class_37, 'vehicleType'] = np.nan
-        merged_updates.loc[is_class_37, 'gvw'] = 0
+    is_class_45 = merged_updates['CLASS_CODE_new'] == 45
+    merged_updates.loc[is_class_45, 'vehicleType'] = np.nan
+    merged_updates.loc[is_class_45, 'gvw'] = 0
+
+    is_class_37 = merged_updates['CLASS_CODE_new'] == 37
+    merged_updates.loc[is_class_37, 'vehicleType'] = np.nan
+    merged_updates.loc[is_class_37, 'gvw'] = 0
 
     return merged_updates
 
@@ -144,7 +149,7 @@ def process_changes(current_master, new_master, ids_to_add, ids_to_delete, ids_t
     # Handle Updates
     rows_to_update_old = master_after_deletions[master_after_deletions['_id'].isin(ids_to_update)].copy()
     merged_updates = rows_to_update_old.merge(new_master, on='_id', how='left')
-    numeric_cols = ['cc', 'seatingCapacity', 'gvw', 'NO_OF_WHEELS']
+    numeric_cols = ['cc', 'seatingCapacity', 'gvw', 'NO_OF_WHEELS', 'CLASS_CODE_new']
     for col in numeric_cols:
         if col in merged_updates.columns:
             merged_updates[col] = pd.to_numeric(merged_updates[col], errors='coerce')
@@ -194,10 +199,10 @@ def assemble_and_save(untouched_rows, updated_rows, new_rows, final_cols, output
 def main():
     """Main function to run the data processing pipeline."""
     # Configuration
-    new_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output1.csv"
-    current_master_path = "D:\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\icici_current master.csv"
-    output_path = 'icic sheet updated_version2.csv'
-    report_path = 'gvw_vehicleType_updates.csv'
+    new_master_path = "C:\\Users\\Mansi\\Downloads\\output_new.csv"
+    current_master_path = "C:\\Users\\Mansi\\Downloads\\ICIC_current.csv"
+    output_path = 'icic sheet updated_version2_18th_may.csv'
+    report_path = 'gvw_vehicleType_updates_18th_may.csv'
     final_cols = [
         '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',
         'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
