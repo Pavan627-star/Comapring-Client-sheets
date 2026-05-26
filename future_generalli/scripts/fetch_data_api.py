@@ -68,7 +68,7 @@ def save_data(records: list, start_date: str, end_date: str) -> None:
 
 def main():
     today = datetime.today()
-    start = (today - timedelta(days=7)).strftime("%Y-%m-%d")
+    start = (today - timedelta(days=1)).strftime("%Y-%m-%d")
     end   = today.strftime("%Y-%m-%d")
 
     print(f"Fetching FG vehicle data from {start} to {end} ...")
