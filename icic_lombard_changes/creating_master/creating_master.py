@@ -4,8 +4,8 @@ import numpy as np
 def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
-        new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new.csv")
-        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\current_icic.csv")
+        new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new_28thMay.csv")
+        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\current_master_ICIC.csv")
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
@@ -208,10 +208,10 @@ def assemble_and_save(untouched_rows, updated_rows, new_rows, final_cols, output
 def main():
     """Main function to run the data processing pipeline."""
     # Configuration
-    new_master_path = "C:\\Users\\Mansi\\Downloads\\output_new.csv"
-    current_master_path = "C:\\Users\\Mansi\\Downloads\\current_icic.csv"
-    output_path = 'icic sheet updated_version2_26th_may.csv'
-    report_path = 'gvw_vehicleType_updates_26th_may.csv'
+    new_master_path = "C:\\Users\\Mansi\\Downloads\\output_new_28thMay.csv"
+    current_master_path = "C:\\Users\\Mansi\\Downloads\\current_master_ICIC.csv"
+    output_path = 'icic sheet updated_version2_28th_may.csv'
+    report_path = 'gvw_vehicleType_updates_28th_may.csv'
     final_cols = [
         '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',
         'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
@@ -233,7 +233,7 @@ def main():
     final_clean_data = assemble_and_save(untouched, updated, additions, final_cols, output_path, report_path)
 
     # Generate Excel Diff Report
-    REPORT_XLSX = '26th_May_diff_report.xlsx'
+    REPORT_XLSX = '28th_May_diff_report.xlsx'
 
     deleted_rows = current_master[current_master['_id'].isin(ids_to_delete)]
     new_only_final = new_master[new_master['_id'].isin(ids_to_add)]
