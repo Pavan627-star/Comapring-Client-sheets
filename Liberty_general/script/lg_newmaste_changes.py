@@ -42,12 +42,15 @@ import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv.csv"
-NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_16.05.2026_Zoop.xlsx"          
+CURRENT_MASTER = r"C:\Users\Mansi\Downloads\LIBERTY_current.csv"
+NEW_MASTER = r"C:\Users\Mansi\Downloads\LGI_Make Model Variant Master_V6.0_01.06.2026_Zoop.xlsx"          
 # REPORT_XLSX = "diff_report_liberty_general.xlsx"
 # FINAL_CSV = "final_liberty_general_clean_data_NEW.csv"
-REPORT_XLSX = "diff_report_liberty_general_18th_May.xlsx"
-FINAL_CSV = "final_liberty_general_18th_May.csv"
+# REPORT_XLSX = "diff_report_liberty_general_18th_May.xlsx"
+# FINAL_CSV = "final_liberty_general_18th_May.csv"
+
+REPORT_XLSX = "diff_report_liberty_general_2nd_June.xlsx"
+FINAL_CSV = "final_liberty_general_2nd_June.csv"
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     df = pd.read_excel(new_path, dtype
