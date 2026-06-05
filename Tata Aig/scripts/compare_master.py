@@ -5,21 +5,27 @@ from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165 - 61555d800552cf001eb05165.csv.csv"
+CURRENT_MASTER = r"C:\Users\Mansi\Downloads\TATA_AIG_Current.csv"
 
 NEW_MASTER_FILES = [
-    r"C:\Users\Mansi\Downloads\Zoop MMV (2)\Zoop MMV\Copy of Goods Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (2)\Zoop MMV\Copy of Miscellaneous.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (2)\Zoop MMV\Copy of Passanger Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (2)\Zoop MMV\Copy of PVT CAR.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (2)\Zoop MMV\Copy of TWO WHEELER.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Goods Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Miscellaneous.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Passanger Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of PVT CAR.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of TWO WHEELER.xlsx"
 ]
 
+# OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
+# FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master.csv")
+# REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report.xlsx")
+# NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows.csv")
+# DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows.csv")
+
 OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
-FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master.csv")
-REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report.xlsx")
-NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows.csv")
-DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows.csv")
+FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master_2nd_June.csv")
+REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report_2nd_June.xlsx")
+NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows_2nd_June.csv")
+DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows_2nd_June.csv")
 
 MASTER_COLUMNS = [
     "_id", "make", "model", "variant", "cc", "fuel",
