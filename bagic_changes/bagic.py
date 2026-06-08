@@ -2,10 +2,11 @@ import pandas as pd
 from pathlib import Path
 import numpy as np
 
-CURRENT_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\current master bagic.csv"
-NEW_MASTER = "D:\\Comapring-Client-sheets\\bagic_changes\\zoop_data(Sheet 1).csv"
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\667e699cf1a7070028e036d9.csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\zoop_data(Sheet 1).csv"
 REPORT_XLSX = "diff_report_bagic.xlsx"
-FINAL_CSV = "final_bagic_clean_data.csv"
+# FINAL_CSV = "final_bagic_clean_data.csv"
+FINAL_CSV = "final_bagic_clean_data_8th_June.csv"
 
 def load_and_normalize_new(new_path: str) -> pd.DataFrame:
     df = pd.read_csv(new_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="latin1")
@@ -103,6 +104,10 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[misc_mask, 'gvw'] = 2
     df.loc[misc_mask, 'vehicleType'] = 'MISC'
 
+    misc_mask = (df['VEHICLE_TYPE_CODE'] == '35') & (df['CATEGORY'].str.lower() == 'tractor')
+    df.loc[misc_mask, 'gvw'] = 2
+    df.loc[misc_mask, 'vehicleType'] = 'MISC'
+
     # --- Rule for taxi class vehicles ---
     taxi_vehicle_type_codes = ['27', '29', '41']
     taxi_categories = [
@@ -115,13 +120,17 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[taxi_mask, 'gvw'] = 0
     df.loc[taxi_mask, 'vehicleType'] = 'T'
 
+    # --- Rule for quadricycle vehicles ---
+    quadricycle_mask = (df['VEHICLE_TYPE_CODE'] == '44') & (df['CATEGORY'].str.lower() == 'quadricycle passenger carrying-4 wheel, cc <500 & carrying capacity <= 6')
+    df.loc[quadricycle_mask, 'gvw'] = 0
+    df.loc[quadricycle_mask, 'vehicleType'] = 'T'
+
     # --- Rule for three-wheeler class vehicles ---
-    three_wheeler_vehicle_type_codes = ['28', '30', '38', '44']
+    three_wheeler_vehicle_type_codes = ['28', '30', '38']
     three_wheeler_categories = [
         'e rickshaw - passenger carrying - 3 wheel & carrying capacity <= 6',
         'passenger carrying - 3 wh & carrying capacity bet 7&17',
-        'passenger carrying - 3 wheel & carrying capacity <= 6',
-        'quadricycle passenger carrying-4 wheel, cc <500 & carrying capacity <= 6'
+        'passenger carrying - 3 wheel & carrying capacity <= 6'
     ]
     three_wheeler_mask = (df['VEHICLE_TYPE_CODE'].isin(three_wheeler_vehicle_type_codes)) & (df['CATEGORY'].str.lower().isin(three_wheeler_categories))
     df.loc[three_wheeler_mask, 'gvw'] = 1
@@ -197,7 +206,7 @@ def main():
         corrected_old['gvw'] = corrected_old.apply(
             lambda r: r['gvw_new'] if int(r['gvw_new']) >= 3 else int(r['gvw_old']), axis=1)
         corrected_old['vehicleType'] = corrected_old['vehicleType_old']
-        corrected_old['VEHICLE_TYPE_CODE'] = corrected_old['VEHICLE_TYPE_CODE_old']
+        corrected_old['VEHICLE_TYPE_CODE'] = corrected_old['VEHICLE_TYPE_CODE_new']
         corrected_old['make_id'] = corrected_old['make_id_new']
         corrected_old['model_id'] = corrected_old['model_id_new']
         corrected_old['variant_id'] = corrected_old['variant_id_new']
