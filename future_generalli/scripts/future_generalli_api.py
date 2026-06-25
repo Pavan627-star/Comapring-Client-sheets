@@ -5,18 +5,21 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).parent
 DATA_DIR = SCRIPTS_DIR.parent / "data"
 
-CURRENT_MASTER = DATA_DIR / "64635143de632b001e2b6df5 - 64635143de632b001e2b6df5.csv.csv"
-NEW_MASTER     = DATA_DIR / "new_master_fg.csv"
+CURRENT_MASTER = DATA_DIR / "64635143de632b001e2b6df5 - 64635143de632b001e2b6df5.csv (1).csv"
+NEW_MASTER     = DATA_DIR / "T_VEHICLE_DESC (7).csv"
 REPORT_XLSX    = DATA_DIR / "diff_report_fg.xlsx"
 FINAL_CSV      = DATA_DIR / "final_fg_master.csv"
 
 FINAL_COLS = [
-    "_id", "make", "make_id", "model", "model_id", "variant",
+    "_id", "make", "make_id", "model", "model_id", "variant", "variant_id",
     "seatingCapacity", "cc", "fuel", "gvw", "vehicleType",
 ]
 
 FUEL_MAP = {
     "BATTERY(B)": "ELECTRIC",
+    "BATTEY(B)":  "ELECTRIC",       # typo in source data
+    "PH":         "PETROL/HYBRID",
+    "DH":         "DIESEL/HYBRID",
 }
 
 # Maps classCode prefix → (vehicleType, gvw)
@@ -27,15 +30,21 @@ VEHICLE_RULES = {
     "PE": ("",  0),   # Private Car - Electric
     "HY": ("",  0),   # Hybrid
     "TW": ("",  0),   # Two Wheeler (standard + electric)
+    "3W": ("",  0),   # Private Cars - 3 Wheelers
     # T, gvw = 0
     "CA": ("T", 0),   # Passenger 4-wheel ≤6 (standard / electric / hybrid)
     "C2": ("T", 0),   # School Buses + Other Than School Buses
+    "C3": ("T", 0),   # Passenger 3-Wh carrying 7-17
+    "C4": ("T", 0),   # Passenger Carrying - 2 Wheeler
+    "QP": ("T", 0),   # Quadricycle
     # blank vehicleType, keep actual gvw from data
     "A1": ("",  None),  # Goods - Public Carrier (standard + electric)
     "A2": ("",  None),  # Goods - Private Carrier (standard + electric)
+    "A3": ("",  None),  # Goods 3-Wheel - Public Carrier
     # M, gvw = 2
     "M1": ("M", 2),   # Agricultural tractors / special equipment
     "M2": ("M", 2),   # Miscellaneous & special types
+    "B":  ("M", 2),   # Trailer
     # blank vehicleType, gvw = 1
     "CC": ("",  1),   # E-Rickshaw - 3 wheel passenger
     "CB": ("",  1),   # 3-wheel passenger ≤6
@@ -73,23 +82,33 @@ def load_current() -> pd.DataFrame:
 
 def load_new() -> tuple[pd.DataFrame, set]:
     """Returns (active_df, inactive_ids).
-    inactive_ids = IDs marked Inactive in the API — must be removed from current master.
+    inactive_ids = IDs marked Inactive in the new master — must be removed from current master.
+    Handles T_VEHICLE_DESC column format.
     """
-    df = pd.read_csv(NEW_MASTER, dtype=str)
+    df = pd.read_csv(NEW_MASTER, dtype=str, encoding="latin1", on_bad_lines="skip")
     df.columns = df.columns.str.strip()
 
     df = df.rename(columns={
-        "ID":      "_id",
-        "Variant": "variant",
-        "CC":      "cc",
+        "Vehicle Code":         "_id",
+        "Make Code":            "make_id",
+        "Make":                 "make",
+        "Model Code":           "model_id",
+        "Model":                "model",
+        "Subtype Code":         "variant_id",
+        "Subtype":              "variant",
+        "Fuel":                 "fuel",
+        "Cubic Capacity":       "cc",
+        "Gross Vehicle Weight": "gvw",
+        "Seating Capacity":     "seatingCapacity",
+        "Vehicle Type":         "vehicleType",
     })
     if "_id" not in df.columns:
-        raise KeyError("New master missing 'ID' column.")
+        raise KeyError("New master missing 'Vehicle Code' column.")
 
     # collect inactive IDs before filtering them out
     inactive_ids = set()
-    if "VehicleStatus" in df.columns:
-        status = df["VehicleStatus"].str.strip().str.lower()
+    if "Status" in df.columns:
+        status = df["Status"].str.strip().str.lower()
         inactive_ids = set(df.loc[status == "inactive", "_id"].tolist())
         df = df[status == "active"].copy()
 
@@ -111,7 +130,9 @@ def to_int(df: pd.DataFrame, cols: list) -> pd.DataFrame:
 
 
 def mismatch_df(merged: pd.DataFrame, col_old: str, col_new: str) -> pd.DataFrame:
-    mask = merged[col_old].astype(str) != merged[col_new].astype(str)
+    old_vals = merged[col_old].fillna("").astype(str)
+    new_vals = merged[col_new].fillna("").astype(str)
+    mask = old_vals != new_vals
     out = merged.loc[mask, ["_id", "make_old", "model_old", "variant_old", col_old, col_new]].copy()
     return out.rename(columns={"make_old": "make", "model_old": "model", "variant_old": "variant"})
 
@@ -155,7 +176,7 @@ def main():
 
     # ── mismatch reports ──────────────────────────────────────────────────────
     mismatches = {}
-    for col in ["cc", "fuel", "seatingCapacity", "gvw", "vehicleType", "make_id", "model_id"]:
+    for col in ["cc", "fuel", "seatingCapacity", "gvw", "vehicleType", "make_id", "model_id", "variant_id"]:
         mismatches[col] = mismatch_df(merged, f"{col}_old", f"{col}_new")
     print("Mismatches      :", {k: len(v) for k, v in mismatches.items()})
 
@@ -168,6 +189,7 @@ def main():
     upd["vehicleType"]     = upd["vehicleType_new"] # rule-derived from classCode
     upd["make_id"]         = upd["make_id_new"]
     upd["model_id"]        = upd["model_id_new"]
+    upd["variant_id"]      = upd["variant_id_new"]
     # preserve make/model/variant names from current master
     upd = upd.rename(columns={"make_old": "make", "model_old": "model", "variant_old": "variant"})
     updated_rows = upd[FINAL_COLS]
