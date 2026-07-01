@@ -5,14 +5,14 @@ from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\TATA_AIG_Current.csv"
+CURRENT_MASTER = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165_current.csv"
 
 NEW_MASTER_FILES = [
-    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Goods Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Miscellaneous.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of Passanger Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of PVT CAR.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (3)\Zoop MMV\Copy of TWO WHEELER.xlsx"
+    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Goods Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Miscellaneous.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Passanger Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of PVT CAR.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of TWO WHEELER.xlsx"
 ]
 
 # OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
@@ -22,10 +22,10 @@ NEW_MASTER_FILES = [
 # DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows.csv")
 
 OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
-FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master_2nd_June.csv")
-REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report_2nd_June.xlsx")
-NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows_2nd_June.csv")
-DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows_2nd_June.csv")
+FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master_1st_July.csv")
+REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report_1st_July.xlsx")
+NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows_1st_July.csv")
+DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows_1st_July.csv")
 
 MASTER_COLUMNS = [
     "_id", "make", "model", "variant", "cc", "fuel",
@@ -40,6 +40,48 @@ MASTER_COLUMNS = [
 # for common rows and copy the new value through only for brand-new rows.
 COMPARE_COLUMNS = ["make", "model", "variant", "cc", "fuel",
                    "seatingCapacity", "gvw", "make_id", "model_id"]
+
+# Rules for the derived "vehicleType_final" column. Each Passanger Carrying
+# sub class maps to (vehicleType_final, gvw). A gvw of None means "leave gvw as-is".
+PASSENGER_SUBCLASS_RULES = {
+    "C4 PCV 2 wheeler": ("TWT", 0),
+    "C3 PCV 3 wheeler exceeding 6 but not exceeding 17 passangers": ("", 1),
+    "C2 PCV 4 Wheeler Exceeding 6 passenger": ("T", 0),
+    "C1B PCV 3 Wheeler Not exceeding 6 Passengers": ("", 1),
+    "C1A PCV 4 Wheeler not exceeding 6 passengers": ("T", 0),
+}
+
+
+def _vehicle_type_final_row(row):
+    """Compute (gvw, vehicleType_final) for one row based on source_file and
+    (for Passanger Carrying) Vehicle sub class. Some rules also override gvw."""
+    src = str(row["source_file"]).strip() if pd.notna(row["source_file"]) else ""
+    gvw = row["gvw"]
+    vtf = ""
+    if src == "Copy of Goods Carrying.xlsx":
+        vtf = ""  # gvw unchanged
+    elif src == "Copy of Miscellaneous.xlsx":
+        vtf, gvw = "M", 2
+    elif src == "Copy of PVT CAR.xlsx":
+        vtf, gvw = "", 0
+    elif src == "Copy of TWO WHEELER.xlsx":
+        vtf, gvw = "", 0
+    elif src == "Copy of Passanger Carrying.xlsx":
+        sub = str(row["Vehicle sub class"]).strip() if pd.notna(row["Vehicle sub class"]) else ""
+        rule = PASSENGER_SUBCLASS_RULES.get(sub)
+        if rule is not None:
+            vtf, gvw = rule
+    return pd.Series({"gvw": gvw, "vehicleType_final": vtf})
+
+
+def apply_final_rules(df):
+    """Add vehicleType_final (with gvw overrides) and map fuel BATTERY -> Electric."""
+    df = df.copy()
+    df[["gvw", "vehicleType_final"]] = df.apply(_vehicle_type_final_row, axis=1)
+    df["fuel"] = df["fuel"].map(
+        lambda v: "Electric" if isinstance(v, str) and v.strip().lower() == "battery" else v
+    )
+    return df
 
 
 def clean_illegal_chars(val):
@@ -174,6 +216,9 @@ def run():
         [updated_common[MASTER_COLUMNS], new_only[MASTER_COLUMNS]],
         ignore_index=True,
     )
+
+    print("Applying vehicleType_final rules and fuel BATTERY -> Electric...")
+    updated_master = apply_final_rules(updated_master)
 
     print("Writing outputs...")
     updated_master = updated_master.map(clean_illegal_chars)
