@@ -1,11 +1,11 @@
 import pandas as pd
 import numpy as np
 
-NEW_MASTER_FILE = 'new_master.xlsx'
-CURRENT_MASTER_FILE = 'current_master.csv'
+NEW_MASTER_FILE = r"C:\Users\Mansi\Downloads\SIBL_14_JUL_2026_MMV.csv"
+CURRENT_MASTER_FILE = r"C:\Users\Mansi\Downloads\65cc848f99ff97002923cbc0 - 65cc848f99ff97002923cbc0.csv.csv"
 
 def main():
-    new_master = pd.read_excel(NEW_MASTER_FILE)
+    new_master = pd.read_csv(NEW_MASTER_FILE)
     current_master = pd.read_csv(CURRENT_MASTER_FILE)
 
     print('Rows in New Master:', len(new_master))
@@ -20,7 +20,7 @@ def main():
         'CC': 'cc',
         'SeatingCapacity': 'seatingCapacity',
         'Gross Vehicle Weight': 'gvw',
-        'No Of Wheels': 'No Of Wheels',
+        'No Of Wheels': 'NO_OF_WHEELS',
         'VehicleType': 'vehicleType'
     }
 
@@ -69,6 +69,25 @@ def main():
     mask_4W = new_master['vehicleType'].astype(str).str.strip() == '4W'
     new_master.loc[mask_4W, 'vehicleType'] = ''
     new_master.loc[mask_4W, 'gvw'] = 0
+
+    # if vehicleType is PCV -> derive vehicleType and gvw from No Of Wheels
+    pcv_mask = new_master['vehicleType'].astype(str).str.strip().str.upper() == 'PCV'
+
+    # PCV with 3 wheels -> vehicleType = "" and gvw = 1
+    pcv_3w = pcv_mask & (new_master['No Of Wheels'] == 3)
+    new_master.loc[pcv_3w, 'vehicleType'] = ''
+    new_master.loc[pcv_3w, 'gvw'] = 1
+
+    # PCV with 2 wheels -> vehicleType = "TWT" and gvw = 0
+    pcv_2w = pcv_mask & (new_master['No Of Wheels'] == 2)
+    new_master.loc[pcv_2w, 'vehicleType'] = 'TWT'
+    new_master.loc[pcv_2w, 'gvw'] = 0
+
+    # PCV with 4 or more wheels -> vehicleType = "T" and gvw = 0
+    pcv_4w = pcv_mask & (new_master['No Of Wheels'] >= 4)
+    new_master.loc[pcv_4w, 'vehicleType'] = 'T'
+    new_master.loc[pcv_4w, 'gvw'] = 0
+
 
     # -------- END STANDARDIZATION --------
 
@@ -139,11 +158,11 @@ def main():
     print('Final updated master rows:', len(updated_master))
 
     # Save Reports
-    # added_rows.to_csv('added_rows1.csv', index=False)
-    # deleted_rows.to_csv('deleted_rows1.csv', index=False)
-    # difference_report.to_csv('column_difference_report1.csv', index=False)
-    # mismatch_report.to_csv('full_mismatch_report1.csv', index=False)
-    updated_master.to_csv('FINAL_updated_master2.csv', index=False)
+    added_rows.to_csv('added_rows_17th_July.csv', index=False)
+    deleted_rows.to_csv('deleted_rows_17th_July.csv', index=False)
+    difference_report.to_csv('column_difference_report_17th_July.csv', index=False)
+    mismatch_report.to_csv('full_mismatch_report_17th_July.csv', index=False)
+    updated_master.to_csv('FINAL_updated_master_17th_July.csv', index=False)
 
     print('All reports saved successfully')
 
