@@ -26,7 +26,7 @@ OUT_REPORT = os.path.join(OUT_DIR, "united_comparison_report_5th_Aug.csv")
 
 # current master column order - the new master is built to match this
 MASTER_COLUMNS = [
-    "_id", "make", "model", "model_id","variant", "cc", "fuel",
+    "_id", "make", "model","variant", "cc", "fuel",
     "seatingCapacity", "gvw", "vehicleType",
 ]
 
