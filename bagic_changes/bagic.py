@@ -121,12 +121,14 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[two_wheeler_mask, 'vehicleType'] = ''
 
     #rule for goods carrying vehicles
-    gcv_vehicle_type_codes = ['23', '24', '25','26']
+    gcv_vehicle_type_codes = ['23', '24', '25','26','39','40']
     gcv_categories = [
         'Goods Carrying - Public Carrier',
         'Goods Carrying - Private Carrier',
         'Goods Carrying  - 3 Wheel - Public Carrier',
-        'Goods Carrying  - 3 Wheel - Private Carrier'
+        'Goods Carrying  - 3 Wheel - Private Carrier',
+        'e cart - goods carrying  - 3 wheel - public carrier',
+        'e cart - goods carrying  - 3 wheel - private carrier'
 
     ]
     gcv_mask = (df['VEHICLE_TYPE_CODE'].isin(gcv_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(gcv_categories))
@@ -175,13 +177,11 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     # df.loc[quadricycle_mask, 'vehicleType'] = 'T'
 
     # --- Rule for three-wheeler class vehicles ---
-    three_wheeler_vehicle_type_codes = ['28', '30', '38','39','40']
+    three_wheeler_vehicle_type_codes = ['28', '30', '38']
     three_wheeler_categories = [
         'e rickshaw - passenger carrying - 3 wheel & carrying capacity <= 6',
         'passenger carrying - 3 wh & carrying capacity bet 7&17',
-        'passenger carrying - 3 wheel & carrying capacity <= 6',
-        'e cart - goods carrying  - 3 wheel - public carrier',
-        'e cart - goods carrying  - 3 wheel - private carrier'
+        'passenger carrying - 3 wheel & carrying capacity <= 6'
     ]
     three_wheeler_mask = (df['VEHICLE_TYPE_CODE'].isin(three_wheeler_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(three_wheeler_categories))
     df.loc[three_wheeler_mask, 'gvw'] = 1
