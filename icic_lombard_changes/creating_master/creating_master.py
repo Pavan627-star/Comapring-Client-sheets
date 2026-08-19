@@ -182,8 +182,19 @@ def process_changes(current_master, new_master, ids_to_add, ids_to_delete, ids_t
     
     return untouched_rows, updated_rows, rows_to_add
 
+def add_placeholder_ids(df):
+    """Adds the make_id / model_id columns with a constant 'NA' placeholder."""
+    df = df.copy()
+    df['make_id'] = "NA"
+    df['model_id'] = "NA"
+    return df
+
 def assemble_and_save(untouched_rows, updated_rows, new_rows, final_cols, output_path, report_path):
     """Assembles the final master DataFrame and saves it."""
+    untouched_rows = add_placeholder_ids(untouched_rows)
+    updated_rows = add_placeholder_ids(updated_rows)
+    new_rows = add_placeholder_ids(new_rows)
+
     final_master = pd.concat([
         untouched_rows[final_cols],
         updated_rows[final_cols],
@@ -213,8 +224,8 @@ def main():
     output_path = 'icic sheet updated_version2_25th_June.csv'
     report_path = 'gvw_vehicleType_updates_25th_June.csv'
     final_cols = [
-        '_id', 'make', 'model', 'variant', 'cc', 'fuel', 'seatingCapacity',
-        'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
+        '_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel',
+        'seatingCapacity', 'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
     ]
 
     #  Data Loading 
