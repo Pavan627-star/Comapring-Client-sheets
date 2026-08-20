@@ -24,6 +24,11 @@ Column mapping (final master column : new master column):
     gvw             : Gross Vehicle Weight
     no_of_wheels    : No Of Wheels
     ProductGroup    : ProductGroup   (new column added to the final master)
+
+Derived column (not present in the new master):
+    vehicleType     : derived from ProductGroup / no_of_wheels (see
+                      VEHICLE_TYPE_RULES below).  The same rules also
+                      overwrite `gvw` for some product groups.
 """
 
 import os
@@ -52,10 +57,58 @@ COLUMN_MAP = {
     "ProductGroup": "ProductGroup",
 }
 
+# Column derived by the ProductGroup rules (does not exist in the new master).
+VEHICLE_TYPE_COL = "vehicleType"
+
+# Final master column order (mapped columns + the derived vehicleType).
+FINAL_COLUMNS = [
+    "_id",
+    "make",
+    "model",
+    "variant",
+    "fuel",
+    "cc",
+    "seatingcapacity",
+    "gvw",
+    "no_of_wheels",
+    VEHICLE_TYPE_COL,
+    "ProductGroup",
+]
+
+# ProductGroup driven rules for vehicleType / gvw.
+#   vehicleType : None  -> blank
+#   gvw         : None  -> keep the value coming from the new master
+VEHICLE_TYPE_RULES = {
+    "PVT":     {"vehicleType": None,  "gvw": 0},
+    "GCV":     {"vehicleType": None,  "gvw": None},
+    "MISCD":   {"vehicleType": "M",   "gvw": 2},
+    "TRAILER": {"vehicleType": None,  "gvw": None},
+    "TW":      {"vehicleType": None,  "gvw": 0},
+}
+
+# PCV is split further on the number of wheels.
+#   (predicate on no_of_wheels)            -> vehicleType, gvw
+PCV_WHEEL_RULES = [
+    (lambda wheels: wheels == 2,  {"vehicleType": "TWT", "gvw": 0}),
+    (lambda wheels: wheels == 3,  {"vehicleType": None,  "gvw": 1}),
+    (lambda wheels: wheels >= 4,  {"vehicleType": "T",   "gvw": 0}),
+]
+
+
 # Fields that are compared to decide whether a common id is a "mismatch".
 # (id and ProductGroup are excluded: id is the key, ProductGroup only exists
 #  in the new master so there is nothing to compare it against.)
-COMPARE_FIELDS = ["make", "model", "variant", "fuel", "cc", "seatingcapacity", "gvw", "no_of_wheels"]
+COMPARE_FIELDS = [
+    "make",
+    "model",
+    "variant",
+    "fuel",
+    "cc",
+    "seatingcapacity",
+    "gvw",
+    "no_of_wheels",
+    VEHICLE_TYPE_COL,
+]
 
 # Fields that should be compared as numbers rather than strings.
 NUMERIC_FIELDS = {"cc", "seatingcapacity", "gvw", "no_of_wheels"}
@@ -119,6 +172,67 @@ def values_differ(field, cur_val, new_val):
     b = " ".join(b.split())
     return a != b
 
+
+# --------------------------------------------------------------------------- #
+# ProductGroup driven vehicleType / gvw rules
+# --------------------------------------------------------------------------- #
+def apply_vehicle_rules(df):
+    """Derive `vehicleType` and correct `gvw` from ProductGroup / no_of_wheels.
+
+        PVT                      -> vehicleType = blank , gvw = 0
+        GCV                      -> vehicleType = blank , gvw unchanged
+        MISCD                    -> vehicleType = M     , gvw = 2
+        TRAILER                  -> vehicleType = blank , gvw unchanged
+        TW                       -> vehicleType = blank , gvw = 0
+        PCV & no_of_wheels == 2  -> vehicleType = TWT   , gvw = 0
+        PCV & no_of_wheels == 3  -> vehicleType = blank , gvw = 1
+        PCV & no_of_wheels >= 4  -> vehicleType = T     , gvw = 0
+    """
+    df = df.copy()
+
+    if "ProductGroup" not in df.columns:
+        print("WARNING: no ProductGroup column - vehicleType rules skipped.")
+        df[VEHICLE_TYPE_COL] = np.nan
+        return df
+
+    # blank by default (object dtype so the codes below can be stored);
+    # only the rules below fill it in
+    df[VEHICLE_TYPE_COL] = pd.Series(np.nan, index=df.index, dtype="object")
+
+    group = df["ProductGroup"].astype("string").str.strip().str.upper()
+    wheels = pd.to_numeric(df.get("no_of_wheels"), errors="coerce")
+
+    def _apply(mask, rule):
+        if not mask.any():
+            return
+        vehicle_type = rule["vehicleType"]
+        df.loc[mask, VEHICLE_TYPE_COL] = vehicle_type if vehicle_type else np.nan
+        if rule["gvw"] is not None:
+            df.loc[mask, "gvw"] = rule["gvw"]
+
+    # ---- group-only rules --------------------------------------------------
+    for product_group, rule in VEHICLE_TYPE_RULES.items():
+        _apply(group == product_group, rule)
+
+    # ---- PCV: also depends on the number of wheels --------------------------
+    is_pcv = group == "PCV"
+    for predicate, rule in PCV_WHEEL_RULES:
+        _apply(is_pcv & predicate(wheels).fillna(False), rule)
+
+    # ---- report anything the rules did not cover ----------------------------
+    known = set(VEHICLE_TYPE_RULES) | {"PCV"}
+    unknown = sorted(set(group.dropna().unique()) - known)
+    if unknown:
+        print(f"WARNING: ProductGroup values with no rule (left untouched): {unknown}")
+    pcv_no_wheels = int((is_pcv & wheels.isna()).sum())
+    if pcv_no_wheels:
+        print(f"WARNING: {pcv_no_wheels} PCV rows have no no_of_wheels - vehicleType left blank.")
+
+    counts = df[VEHICLE_TYPE_COL].fillna("(blank)").value_counts()
+    for value, count in counts.items():
+        print(f"    vehicleType {value:<8}: {count}")
+
+    return df
 
 # --------------------------------------------------------------------------- #
 # Comparison
@@ -240,13 +354,16 @@ def write_report(stats, path):
 
 
 def build_updated_master(new_mapped):
-    """The updated master = the new master mapped to the final schema."""
-    final_cols = [c for c in COLUMN_MAP.keys()]  # includes ProductGroup
+    """The updated master = the new master mapped to the final schema.
+
+    `new_mapped` is expected to already carry the rule-derived vehicleType
+    and corrected gvw (see apply_vehicle_rules).
+    """
     updated = new_mapped.copy()
-    for col in final_cols:
+    for col in FINAL_COLUMNS:
         if col not in updated.columns:
             updated[col] = np.nan
-    return updated[final_cols]
+    return updated[FINAL_COLUMNS]
 
 
 # --------------------------------------------------------------------------- #
@@ -259,17 +376,20 @@ def main():
     new_df = load_new(NEW_MASTER_PATH)
     new_mapped = map_new_master(new_df)
 
+    print("\n--- Applying ProductGroup vehicleType / gvw rules ---")
+    new_mapped = apply_vehicle_rules(new_mapped)
+
     print("\n--- Comparing ---")
     new_rows, deleted_rows, mismatch_long, mismatch_wide, stats = compare(
         current_df, new_mapped
     )
 
     # ---- write CSV outputs --------------------------------------------------
-    new_rows_path = os.path.join(OUTPUT_DIR, "new_rows_06_July.csv")
-    deleted_rows_path = os.path.join(OUTPUT_DIR, "deleted_rows_06_July.csv")
-    mismatch_long_path = os.path.join(OUTPUT_DIR, "mismatch_rows_06_July.csv")
-    mismatch_wide_path = os.path.join(OUTPUT_DIR, "mismatch_rows_wide_06_July.csv")
-    report_path = os.path.join(OUTPUT_DIR, "mismatch_report_06_July.txt")
+    new_rows_path = os.path.join(OUTPUT_DIR, "new_rows_06_July_new.csv")
+    deleted_rows_path = os.path.join(OUTPUT_DIR, "deleted_rows_06_July_new.csv")
+    mismatch_long_path = os.path.join(OUTPUT_DIR, "mismatch_rows_06_July_new.csv")
+    mismatch_wide_path = os.path.join(OUTPUT_DIR, "mismatch_rows_wide_06_July_new.csv")
+    report_path = os.path.join(OUTPUT_DIR, "mismatch_report_06_July_new.txt")
     updated_master_path = os.path.join(OUTPUT_DIR, "updated_master_06_July.csv")
 
     new_rows.to_csv(new_rows_path, index=False)
