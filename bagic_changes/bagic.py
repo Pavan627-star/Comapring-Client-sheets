@@ -122,11 +122,13 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
 
     #rule for goods carrying vehicles
     gcv_vehicle_type_codes = ['23', '24', '25','26','39','40']
+    # NOTE: compared against vehicle_type.str.lower(), so every entry must be
+    # lowercase - otherwise the rule silently never fires for that category.
     gcv_categories = [
-        'Goods Carrying - Public Carrier',
-        'Goods Carrying - Private Carrier',
-        'Goods Carrying  - 3 Wheel - Public Carrier',
-        'Goods Carrying  - 3 Wheel - Private Carrier',
+        'goods carrying - public carrier',
+        'goods carrying - private carrier',
+        'goods carrying  - 3 wheel - public carrier',
+        'goods carrying  - 3 wheel - private carrier',
         'e cart - goods carrying  - 3 wheel - public carrier',
         'e cart - goods carrying  - 3 wheel - private carrier'
 

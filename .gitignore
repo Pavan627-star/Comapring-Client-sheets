@@ -1,3 +1,18 @@
 *.csv
 *.xlsx
 *.md
+
+# --- secrets: never commit API keys / tokens / passwords ---
+.env
+.env.*
+*.env
+!.env.example
+secrets.json
+credentials.json
+
+# --- python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
