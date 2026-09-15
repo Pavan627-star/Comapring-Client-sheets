@@ -2,11 +2,11 @@ import pandas as pd
 from pathlib import Path
 import numpy as np
 
-CURRENT_MASTER ="C:\\Users\\Mansi\\Downloads\\Bagic_current.csv"
+CURRENT_MASTER ="C:\\Users\\Mansi\\Downloads\\667e699cf1a7070028e036d9 - 667e699cf1a7070028e036d9.csv.csv"
 NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\zoop_data(Sheet 1) (1).csv"
-REPORT_XLSX = "diff_report_bagic_3rd_July.xlsx"
+REPORT_XLSX = "diff_report_bagic_15th_Sep.xlsx"
 # FINAL_CSV = "final_bagic_clean_data.csv"
-FINAL_CSV = "final_bagic_clean_data_3rd_July.csv"
+FINAL_CSV = "final_bagic_clean_data_15th_Sep.csv"
 
 def clean_text_cells(df: pd.DataFrame) -> pd.DataFrame:
     """Strip Unicode replacement characters (U+FFFD, shown as '�') left behind
@@ -99,6 +99,15 @@ def make_mismatch_df(merged: pd.DataFrame, col_old: str, col_new: str):
     df = merged.loc[mask, ['_id', 'make_old', 'model_old', 'variant_old', col_old, col_new]].copy()
     return df.rename(columns={'make_old': 'make', 'model_old': 'model', 'variant_old': 'variant'})
 
+def norm_category(value) -> str:
+    """Normalize a raw vehicle-type category for matching: lowercase, with
+    surrounding and repeated internal whitespace collapsed to single spaces.
+    The insurer's categories are not spaced consistently, so exact-string
+    matching against hand-typed literals silently misses rows."""
+    if pd.isna(value):
+        return ''
+    return ' '.join(str(value).lower().split())
+
 def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     """Applies rules for specific vehicle types.
 
@@ -121,17 +130,22 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[two_wheeler_mask, 'vehicleType'] = ''
 
     #rule for goods carrying vehicles
-    gcv_vehicle_type_codes = ['23', '24', '25','26','39','40']
+    # Matched on a normalized form (lowercased, internal whitespace collapsed)
+    # because the source categories carry inconsistent spacing - e.g.
+    # 'Goods Carrying  - 3 Wheel - Public Carrier' has a double space.
+    gcv_vehicle_type_codes = ['23', '24', '25','26','33','40','39']
     gcv_categories = [
         'Goods Carrying - Public Carrier',
         'Goods Carrying - Private Carrier',
         'Goods Carrying  - 3 Wheel - Public Carrier',
         'Goods Carrying  - 3 Wheel - Private Carrier',
-        'e cart - goods carrying  - 3 wheel - public carrier',
-        'e cart - goods carrying  - 3 wheel - private carrier'
-
+        "Trailer (others)",
+        'E Cart - Goods Carrying  - 3 Wheel - Private Carrier',
+        "E Cart - Goods Carrying  - 3 Wheel - Public Carrier"
     ]
-    gcv_mask = (df['VEHICLE_TYPE_CODE'].isin(gcv_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(gcv_categories))
+    gcv_categories_norm = {norm_category(c) for c in gcv_categories}
+    gcv_mask = (df['VEHICLE_TYPE_CODE'].isin(gcv_vehicle_type_codes)) & (
+        df['vehicle_type'].map(norm_category).isin(gcv_categories_norm))
     df.loc[gcv_mask, 'vehicleType'] = ''
 
 
@@ -257,7 +271,7 @@ def main():
         # Vehicle-type codes handled by apply_vehicle_rules(). For these, the
         # rule-applied new value (gvw 0/1/2, and vehicleType) is authoritative.
         RULE_CODES = {'21', '22', '27', '28', '29', '30', '31', '34', '35',
-                      '36', '37', '38', '39', '40', '41', '44'}
+                      '36', '37', '38', '39', '40', '41', '44','23', '24', '25','26','33','40','39'}
         corrected_old['gvw'] = corrected_old.apply(
             lambda r: int(r['gvw_new'])
             if (r['VEHICLE_TYPE_CODE_new'] in RULE_CODES or int(r['gvw_new']) >= 3)

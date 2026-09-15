@@ -7,14 +7,15 @@ This script compares a current vehicle master (CSV) against an updated new maste
 What it does:
   1. Loads & normalises the new master Excel:
        - Builds a unique _id key from vehicle class code + manufacturer code + model code.
-       - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.).
+       - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.),
+         including MANUFACTURER CODE -> make_id and VEHICLE MODEL CODE -> model_id.
        - Derives vehicleType and gvw from vehicle class code where not already present.
   2. Loads the current master CSV (already in the standard column format).
   3. Identifies:
        - new_rows    : records in the new master that are absent from the current master.
        - deleted_rows: records in the current master that are absent from the new master.
-       - common rows : matched on _id; updates cc, fuel, seatingCapacity from new master;
-                       updates gvw only when the new value is >= 3.
+       - common rows : matched on _id; updates cc, fuel, seatingCapacity, make_id, model_id
+                       from new master; updates gvw only when the new value is >= 3.
   4. Applies business rules to the final combined dataset:
        - Fuel value "Battery" (any case) is replaced with "Electric".
        - vehicleType and gvw are overridden based on class_code:
@@ -42,15 +43,11 @@ import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\LIBERTY_current.csv"
-NEW_MASTER = r"C:\Users\Mansi\Downloads\LGI_Make Model Variant Master_V6.0_01.06.2026_Zoop.xlsx"          
-# REPORT_XLSX = "diff_report_liberty_general.xlsx"
-# FINAL_CSV = "final_liberty_general_clean_data_NEW.csv"
-# REPORT_XLSX = "diff_report_liberty_general_18th_May.xlsx"
-# FINAL_CSV = "final_liberty_general_18th_May.csv"
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (4).csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V8.1_12.08.2026_Zoop.xlsx"           
+REPORT_XLSX = "diff_report_liberty_general_12th_Aug.xlsx"
+FINAL_CSV = "final_liberty_general_clean_data_12th_Aug.csv"
 
-REPORT_XLSX = "diff_report_liberty_general_2nd_June.xlsx"
-FINAL_CSV = "final_liberty_general_2nd_June.csv"
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     df = pd.read_excel(new_path, dtype
@@ -72,7 +69,9 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     # Rename columns first to handle 'gross vehicle weight' to 'gvw'
     rename_map = {
         "manufacturer": "make",
+        "manufacturer code": "make_id",
         "vehicle model": "model",
+        "vehicle model code": "model_id",
         "variant": "variant",
         "cubic capacity": "cc",
         "fuel type": "fuel",
@@ -87,9 +86,14 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     if 'gvw' not in df.columns:
         df['gvw'] = ''
 
+    # code columns come from the new master as the authoritative source for make_id / model_id
+    for c in ['make_id', 'model_id']:
+        if c in df.columns:
+            df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
+
     # keep required columns
-    keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw', 'seatingCapacity', 'vehicleType',
-                 'veh_class_desc', 'class_code']
+    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
+                 'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     for c in keep_cols:
         if c not in df.columns:
             df[c] = pd.NA
@@ -111,7 +115,7 @@ def load_current(current_path: Path) -> pd.DataFrame:
             if col not in df.columns:
                 raise KeyError("Current master missing _id and no code columns to build it.")
 
-    keep_cols = ['_id', 'make', 'model', 'variant', 'cc', 'fuel', 'gvw',
+    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'vehicleType', 'seatingCapacity', 'veh_class_desc', 'class_code']
     for c in keep_cols:
         if c not in df.columns:
@@ -191,9 +195,14 @@ def main():
         'make_old', 'model_old', 'variant_old',
         'cc_old', 'fuel_old', 'gvw_old', 'vehicleType_old', 'seatingCapacity_old',
         'cc_new', 'fuel_new', 'gvw_new', 'seatingCapacity_new',
-        'veh_class_desc_new', 'class_code_new'
+        'veh_class_desc_new', 'class_code_new',
+        'make_id_new', 'model_id_new'
     ]].copy()
 
+    # codes come from the new master; the _id key (class~~make~~model) is the fallback
+    id_parts = corrected_old['_id'].str.split('~~', expand=True)
+    corrected_old['make_id'] = corrected_old['make_id_new'].fillna(id_parts[1])
+    corrected_old['model_id'] = corrected_old['model_id_new'].fillna(id_parts[2])
     corrected_old['cc'] = corrected_old['cc_new']
     corrected_old['fuel'] = corrected_old['fuel_new']
     corrected_old['seatingCapacity'] = corrected_old['seatingCapacity_new']
@@ -203,7 +212,7 @@ def main():
     corrected_old['veh_class_desc'] = corrected_old['veh_class_desc_new']
     corrected_old['class_code'] = corrected_old['class_code_new']
     corrected_old_final = corrected_old[[
-        '_id', 'make_old', 'model_old', 'variant_old',
+        '_id', 'make_old', 'make_id', 'model_old', 'model_id', 'variant_old',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
     ]].rename(columns={
@@ -213,7 +222,7 @@ def main():
     })
 
     new_only_final = new_only[[
-        '_id', 'make', 'model', 'variant',
+        '_id', 'make', 'make_id', 'model', 'model_id', 'variant',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
     ]].copy()

@@ -5,14 +5,14 @@ from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165_current.csv"
+CURRENT_MASTER = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165 - 61555d800552cf001eb05165.csv (2).csv"
 
 NEW_MASTER_FILES = [
-    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Goods Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Miscellaneous.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of Passanger Carrying.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of PVT CAR.xlsx",
-    r"C:\Users\Mansi\Downloads\Zoop MMV (4)\Zoop MMV\Copy of TWO WHEELER.xlsx"
+    r"C:\Users\Mansi\Downloads\Zoop MMV (2) (2)\Zoop MMV\Copy of Goods Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (2) (2)\Zoop MMV\Copy of Miscellaneous.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (2) (2)\Zoop MMV\Copy of Passanger Carrying.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (2) (2)\Zoop MMV\Copy of PVT CAR.xlsx",
+    r"C:\Users\Mansi\Downloads\Zoop MMV (2) (2)\Zoop MMV\Copy of TWO WHEELER.xlsx"
 ]
 
 # OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
@@ -22,10 +22,10 @@ NEW_MASTER_FILES = [
 # DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows.csv")
 
 OUTPUT_DIR = r"c:\mapper\Comapring-Client-sheets\Tata Aig"
-FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master_1st_July.csv")
-REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report_1st_July.xlsx")
-NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows_1st_July.csv")
-DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows_1st_July.csv")
+FINAL_CSV = os.path.join(OUTPUT_DIR, "tata_aig_updated_master_19th_Aug.csv")
+REPORT_XLSX = os.path.join(OUTPUT_DIR, "tata_aig_comparison_report_19th_Aug.xlsx")
+NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_new_rows_19th_Aug.csv")
+DELETED_ROWS_CSV = os.path.join(OUTPUT_DIR, "tata_aig_deleted_rows_19th_Aug.csv")
 
 MASTER_COLUMNS = [
     "_id", "make", "model", "variant", "cc", "fuel",
