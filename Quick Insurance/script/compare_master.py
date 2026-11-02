@@ -20,15 +20,15 @@ from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 
-CURRENT_MASTER = r"C:\Users\Mansi\Downloads\6294793c6c7454001eabb239 - 6294793c6c7454001eabb239.csv (1).csv"
+CURRENT_MASTER = r"C:\Users\Mansi\Downloads\6294793c6c7454001eabb239 - 6294793c6c7454001eabb239.csv (4).csv"
 
 NEW_MASTER_FILES = [
-    r"C:\Users\Mansi\Downloads\Jun Report (4).csv",
-    r"C:\Users\Mansi\Downloads\Jul Report (5).csv",
+    r"C:\Users\Mansi\Downloads\Report October  (9).csv",
+    r"C:\Users\Mansi\Downloads\Report (8) (1).csv",
 ]
 
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
-SUFFIX = "3rd_Aug"
+SUFFIX = "2nd_Nov"
 
 FINAL_CSV = os.path.join(OUTPUT_DIR, f"quick_insurance_updated_master_{SUFFIX}.csv")
 NEW_ROWS_CSV = os.path.join(OUTPUT_DIR, f"quick_insurance_new_rows_{SUFFIX}.csv")
@@ -243,6 +243,9 @@ def run():
         [kept_current[MASTER_COLUMNS], updated_common[MASTER_COLUMNS], new_only[MASTER_COLUMNS]],
         ignore_index=True,
     )
+    # Placeholder id columns required in the final master.
+    updated_master["make_id"] = "NA"
+    updated_master["model_id"] = "NA"
 
     print("Checking for report rows that duplicate an existing master vehicle...")
     master_keys = set(content_key(current))
