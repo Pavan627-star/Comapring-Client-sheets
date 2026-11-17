@@ -2,15 +2,28 @@ import pandas as pd
 from pathlib import Path
 import numpy as np
 
-CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\667e699cf1a7070028e036d9.csv"
-NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\zoop_data(Sheet 1).csv"
-REPORT_XLSX = "diff_report_bagic.xlsx"
+CURRENT_MASTER ="C:\\Users\\Mansi\\Downloads\\Bagic_current.csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\zoop_data(Sheet 1) (1).csv"
+REPORT_XLSX = "diff_report_bagic_3rd_July.xlsx"
 # FINAL_CSV = "final_bagic_clean_data.csv"
-FINAL_CSV = "final_bagic_clean_data_8th_June.csv"
+FINAL_CSV = "final_bagic_clean_data_3rd_July.csv"
+
+def clean_text_cells(df: pd.DataFrame) -> pd.DataFrame:
+    """Strip Unicode replacement characters (U+FFFD, shown as '�') left behind
+    by upstream encoding corruption, and trim surrounding whitespace. These
+    characters are unrecoverable garbage in the source data, so we remove them.
+    Called right after read_csv(dtype=str), so every column is string-typed;
+    NaN values are preserved by the .str accessor."""
+    for c in df.columns:
+        df[c] = df[c].str.replace('�', '', regex=False).str.strip()
+    return df
 
 def load_and_normalize_new(new_path: str) -> pd.DataFrame:
-    df = pd.read_csv(new_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="latin1")
+    df = pd.read_csv(new_path, dtype=str, sep=",", engine="python",
+                     on_bad_lines="skip", encoding="utf-8", encoding_errors="replace")
+    df = clean_text_cells(df)
     df.columns = df.columns.str.strip().str.lower()
+
     rename_map = {
         'vehicle_code': '_id',
         'vehicle_make': 'make',
@@ -23,14 +36,18 @@ def load_and_normalize_new(new_path: str) -> pd.DataFrame:
         'carrying_capacity': 'seatingCapacity',
         'vehicle_gvw': 'gvw',
         'fuel': 'fuel',
-        'vehicle_type': 'CATEGORY',
+        'vehicle_type': 'vehicleType',
         'vehicle_type_code': 'VEHICLE_TYPE_CODE',
-        
     }
     df = df.rename(columns=rename_map)
     if '_id' not in df.columns:
         raise KeyError("Required column 'VEHICLE_CODE' not found in the new master file.")
-    
+
+    # Preserve the raw vehicle type from the new master as a separate column.
+    # (A rename can't copy one source column into two, so we copy it here.)
+    if 'vehicleType' in df.columns:
+        df['vehicle_type'] = df['vehicleType']
+
     # --- Fuel standardization logic ---
     fuel_map = {
         'P': 'PETROL',
@@ -49,7 +66,7 @@ def load_and_normalize_new(new_path: str) -> pd.DataFrame:
 
     keep_cols = [
         '_id', 'make', 'make_id','model','model_id','variant', 'variant_id','cc', 'fuel','seatingCapacity', 'gvw',  'vehicleType',
-        'VEHICLE_TYPE_CODE',  'CATEGORY'
+        'VEHICLE_TYPE_CODE',"vehicle_type"
     ]
     for c in keep_cols:
         if c not in df.columns:
@@ -57,13 +74,15 @@ def load_and_normalize_new(new_path: str) -> pd.DataFrame:
     return df[keep_cols]
 
 def load_current(current_path: str) -> pd.DataFrame:
-    df = pd.read_csv(current_path, dtype=str, sep=",", engine="python", on_bad_lines="skip", encoding="latin1")
+    df = pd.read_csv(current_path, dtype=str, sep=",", engine="python",
+                     on_bad_lines="skip", encoding="utf-8", encoding_errors="replace")
+    df = clean_text_cells(df)
     if "_id" not in df.columns:
         raise KeyError("Current master is missing the '_id' column.")
 
     keep_cols = [
         '_id', 'make', 'make_id','model','model_id','variant', 'variant_id','cc', 'fuel','seatingCapacity', 'gvw',  'vehicleType',
-        'VEHICLE_TYPE_CODE',  'CATEGORY'
+        'VEHICLE_TYPE_CODE','vehicle_type'
     ]
     for c in keep_cols:
         if c not in df.columns:
@@ -81,49 +100,83 @@ def make_mismatch_df(merged: pd.DataFrame, col_old: str, col_new: str):
     return df.rename(columns={'make_old': 'make', 'model_old': 'model', 'variant_old': 'variant'})
 
 def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
-    """Applies rules for specific vehicle types."""
-    df['CATEGORY'] = df['CATEGORY'].fillna('')  # Ensure column is string-like
+    """Applies rules for specific vehicle types.
+
+    Matching is driven by the *raw* category in `input_vehicleType` (not
+    `vehicleType`), so this can be re-applied to any dataframe — including the
+    final merged output where `vehicleType` may already hold a rule result
+    (T/M/TWT/blank) that would no longer match a category name."""
+
+    source = df['vehicle_type'] if 'vehicle_type' in df.columns else df['vehicleType']
+    df['vehicle_type'] = source.fillna('')  # raw category, string-like
     df['vehicleType'] = df['vehicleType'].astype(object) # Prevent future warning on dtype
     # --- Rule for private cars ---
-    private_car_mask = (df['VEHICLE_TYPE_CODE'] == '22') & (df['CATEGORY'].str.lower() == 'private car')
+    private_car_mask = (df['VEHICLE_TYPE_CODE'] == '22') & (df['vehicle_type'].str.lower() == 'private car')
     df.loc[private_car_mask, 'gvw'] = 0
     df.loc[private_car_mask, 'vehicleType'] = ''
 
     # --- Rule for two wheelers ---
-    two_wheeler_mask = (df['VEHICLE_TYPE_CODE'] == '21') & (df['CATEGORY'].str.lower() == 'two wheeler')
+    two_wheeler_mask = (df['VEHICLE_TYPE_CODE'] == '21') & (df['vehicle_type'].str.lower() == 'two wheeler')
     df.loc[two_wheeler_mask, 'gvw'] = 0
     df.loc[two_wheeler_mask, 'vehicleType'] = ''
 
+    #rule for goods carrying vehicles
+    gcv_vehicle_type_codes = ['23', '24', '25','26','39','40']
+    # NOTE: compared against vehicle_type.str.lower(), so every entry must be
+    # lowercase - otherwise the rule silently never fires for that category.
+    gcv_categories = [
+        'goods carrying - public carrier',
+        'goods carrying - private carrier',
+        'goods carrying  - 3 wheel - public carrier',
+        'goods carrying  - 3 wheel - private carrier',
+        'e cart - goods carrying  - 3 wheel - public carrier',
+        'e cart - goods carrying  - 3 wheel - private carrier'
+
+    ]
+    gcv_mask = (df['VEHICLE_TYPE_CODE'].isin(gcv_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(gcv_categories))
+    df.loc[gcv_mask, 'vehicleType'] = ''
+
+
     # --- Rule for TWT ---
-    twt_mask = (df['VEHICLE_TYPE_CODE'] == '31') & (df['CATEGORY'].str.lower() == 'passenger carrying - 2 wheeler')
+    twt_mask = (df['VEHICLE_TYPE_CODE'] == '31') & (df['vehicle_type'].str.lower() == 'passenger carrying - 2 wheeler')
     df.loc[twt_mask, 'gvw'] = 0
     df.loc[twt_mask, 'vehicleType'] = 'TWT'
     
     # --- rule for miscellaneous vehicles ---
-    misc_mask = (df['VEHICLE_TYPE_CODE'] == '34') & (df['CATEGORY'].str.lower() == 'miscellaneous & special types of vehicles')
+    misc_mask = (df['VEHICLE_TYPE_CODE'] == '34') & (df['vehicle_type'].str.lower() == 'miscellaneous & special types of vehicles')
     df.loc[misc_mask, 'gvw'] = 2
-    df.loc[misc_mask, 'vehicleType'] = 'MISC'
+    df.loc[misc_mask, 'vehicleType'] = 'M'
 
-    misc_mask = (df['VEHICLE_TYPE_CODE'] == '35') & (df['CATEGORY'].str.lower() == 'tractor')
+    misc_mask = (df['VEHICLE_TYPE_CODE'] == '35') & (df['vehicle_type'].str.lower() == 'tractor')
     df.loc[misc_mask, 'gvw'] = 2
-    df.loc[misc_mask, 'vehicleType'] = 'MISC'
+    df.loc[misc_mask, 'vehicleType'] = 'M'
+
+    misc_mask = (df['VEHICLE_TYPE_CODE'] == '36') & (df['vehicle_type'].str.lower() == 'tractor goods carrying - public carrier')
+    df.loc[misc_mask, 'gvw'] = 2
+    df.loc[misc_mask, 'vehicleType'] = 'M'
+
+    misc_mask = (df['VEHICLE_TYPE_CODE'] == '37') & (df['vehicle_type'].str.lower() == 'tractor goods carrying - private carrier')
+    df.loc[misc_mask, 'gvw'] = 2
+    df.loc[misc_mask, 'vehicleType'] = 'M'
+
 
     # --- Rule for taxi class vehicles ---
-    taxi_vehicle_type_codes = ['27', '29', '41']
+    taxi_vehicle_type_codes = ['27', '29', '41','44']
     taxi_categories = [
-        'goods carrying - public carrier',
+        # 'goods carrying - public carrier',
         'other than school buses: passenger carrying - 4 wh & cc> 6',
         'passenger carrying - 4 wheel & carrying capacity <= 6',
-        'school buses: passenger carrying-4 wh & cc>6'
+        'school buses: passenger carrying-4 wh & cc>6',
+        'quadricycle passenger carrying-4 wheel, cc <500 & carrying capacity <= 6'
     ]
-    taxi_mask = (df['VEHICLE_TYPE_CODE'].isin(taxi_vehicle_type_codes)) & (df['CATEGORY'].str.lower().isin(taxi_categories))
+    taxi_mask = (df['VEHICLE_TYPE_CODE'].isin(taxi_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(taxi_categories))
     df.loc[taxi_mask, 'gvw'] = 0
     df.loc[taxi_mask, 'vehicleType'] = 'T'
 
-    # --- Rule for quadricycle vehicles ---
-    quadricycle_mask = (df['VEHICLE_TYPE_CODE'] == '44') & (df['CATEGORY'].str.lower() == 'quadricycle passenger carrying-4 wheel, cc <500 & carrying capacity <= 6')
-    df.loc[quadricycle_mask, 'gvw'] = 0
-    df.loc[quadricycle_mask, 'vehicleType'] = 'T'
+    # # --- Rule for quadricycle vehicles ---
+    # quadricycle_mask = (df['VEHICLE_TYPE_CODE'] == '44') & (df['vehicle_type'].str.lower() == 'quadricycle passenger carrying-4 wheel, cc <500 & carrying capacity <= 6')
+    # df.loc[quadricycle_mask, 'gvw'] = 0
+    # df.loc[quadricycle_mask, 'vehicleType'] = 'T'
 
     # --- Rule for three-wheeler class vehicles ---
     three_wheeler_vehicle_type_codes = ['28', '30', '38']
@@ -132,7 +185,7 @@ def apply_vehicle_rules(df: pd.DataFrame) -> pd.DataFrame:
         'passenger carrying - 3 wh & carrying capacity bet 7&17',
         'passenger carrying - 3 wheel & carrying capacity <= 6'
     ]
-    three_wheeler_mask = (df['VEHICLE_TYPE_CODE'].isin(three_wheeler_vehicle_type_codes)) & (df['CATEGORY'].str.lower().isin(three_wheeler_categories))
+    three_wheeler_mask = (df['VEHICLE_TYPE_CODE'].isin(three_wheeler_vehicle_type_codes)) & (df['vehicle_type'].str.lower().isin(three_wheeler_categories))
     df.loc[three_wheeler_mask, 'gvw'] = 1
     df.loc[three_wheeler_mask, 'vehicleType'] = ''
 
@@ -195,7 +248,7 @@ def main():
 
     final_cols = [
         '_id', 'make', 'make_id','model','model_id','variant', 'variant_id','cc', 'fuel','seatingCapacity', 'gvw',  'vehicleType',
-        'VEHICLE_TYPE_CODE',  'CATEGORY'
+        'VEHICLE_TYPE_CODE', 'vehicle_type'
     ]
 
     if not merged.empty:
@@ -203,15 +256,22 @@ def main():
         corrected_old['cc'] = corrected_old['cc_new']
         corrected_old['fuel'] = corrected_old['fuel_new']
         corrected_old['seatingCapacity'] = corrected_old['seatingCapacity_new']
+        # Vehicle-type codes handled by apply_vehicle_rules(). For these, the
+        # rule-applied new value (gvw 0/1/2, and vehicleType) is authoritative.
+        RULE_CODES = {'21', '22', '27', '28', '29', '30', '31', '34', '35',
+                      '36', '37', '38', '39', '40', '41', '44'}
         corrected_old['gvw'] = corrected_old.apply(
-            lambda r: r['gvw_new'] if int(r['gvw_new']) >= 3 else int(r['gvw_old']), axis=1)
-        corrected_old['vehicleType'] = corrected_old['vehicleType_old']
+            lambda r: int(r['gvw_new'])
+            if (r['VEHICLE_TYPE_CODE_new'] in RULE_CODES or int(r['gvw_new']) >= 3)
+            else int(r['gvw_old']), axis=1)
+        corrected_old['vehicleType'] = corrected_old['vehicleType_new']
         corrected_old['VEHICLE_TYPE_CODE'] = corrected_old['VEHICLE_TYPE_CODE_new']
         corrected_old['make_id'] = corrected_old['make_id_new']
         corrected_old['model_id'] = corrected_old['model_id_new']
         corrected_old['variant_id'] = corrected_old['variant_id_new']
-        corrected_old['CATEGORY'] = corrected_old['CATEGORY_new']
-        
+        corrected_old['vehicle_type'] = corrected_old['vehicle_type_new']
+        # corrected_old['input_vehicleType'] = corrected_old['input_vehicleType_new']
+
         corrected_old_final = corrected_old.rename(columns={
             'make_old': 'make', 'model_old': 'model', 'variant_old': 'variant'
         })
@@ -224,6 +284,13 @@ def main():
     )
     print("Final Clean Data Count:", len(final_clean_data))
 
+    # --- Apply gvw / vehicleType rules to ALL records ---
+    # Runs over the full combined dataset (merged + new-only) so every row gets
+    # consistent rule treatment, regardless of how its gvw/vehicleType was set
+    # during the merge. Matching uses the raw input_vehicleType category.
+    final_clean_data = apply_vehicle_rules(final_clean_data)
+    final_clean_data = final_clean_data[final_cols]
+
 
     # --- Handle Duplicates ---
     duplicate_mask = final_clean_data.duplicated(subset=['_id'], keep=False)
@@ -232,7 +299,9 @@ def main():
     print("Duplicate Rows Found:", len(duplicate_rows))
     print("Final Data Count After Removing Duplicates:", len(final_clean_data))
     
-    final_clean_data.to_csv(FINAL_CSV, index=False)
+    # Expose the raw vehicle_type category in the final master as 'input_VT'.
+    final_clean_data = final_clean_data.rename(columns={'vehicle_type': 'input_VT'})
+    final_clean_data.to_csv(FINAL_CSV, index=False, encoding="utf-8-sig")
     print(f"Final clean data exported to '{FINAL_CSV}'")
     
     with pd.ExcelWriter(REPORT_XLSX, engine='openpyxl') as writer:
