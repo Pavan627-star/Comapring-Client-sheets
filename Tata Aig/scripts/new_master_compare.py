@@ -1,7 +1,7 @@
 """
 Tata AIG master comparison.
 
-Compares the current master (CSV, keyed on `_id`) against the new BRE master
+Compares the current master (CSV or XLSX, keyed on `_id`) against the new BRE master
 (Excel, keyed on `NUM_MODEL_VARIANT_CODE`) and produces:
 
   1. A difference report (Excel) with sheets:
@@ -12,8 +12,14 @@ Compares the current master (CSV, keyed on `_id`) against the new BRE master
                          differing cells highlighted)
        - change_log    : one row per (_id, column) change - easy to filter
        - rule_unmatched: new-master rows whose PRODUCT / sub-class matched no gvw/vehicleType rule
-  2. The final updated master (CSV) built from the new master, with the
-     gvw / vehicleType rules applied and PRODUCT + TXT_VEHICLE_SUB_CLASS added.
+  2. The final updated master (CSV + XLSX):
+       - ids already in the current master -> data exactly as in the current master
+       - new ids                           -> data exactly as in the new master
+       - gvw / vehicleType rules applied to all rows where a rule matches
+       - fuel BATTERY -> ELECTRIC for new rows
+       - PRODUCT + TXT_VEHICLE_SUB_CLASS added from the new master
+     The XLSX stores every cell as text so Excel shows values like "4/47" exactly
+     (opening the CSV directly in Excel turns them into dates such as "Apr-47").
 
 Usage:
     python new_master_compare.py
@@ -26,6 +32,7 @@ import re
 from datetime import datetime
 
 import pandas as pd
+from openpyxl import load_workbook
 from openpyxl.styles import Font, PatternFill
 
 # ---------------------------------------------------------------------------
@@ -66,7 +73,7 @@ PRODUCT_RULES = {
     "MISD": ("2", "M"),
 }
 
-# PCV sub-class rules: sub-class code prefix -> (gvw, vehicleType)
+# PCV sub-class rules: TXT_VEHICLE_SUB_CLASS -> (gvw, vehicleType)
 PCV_SUBCLASS_RULES = {
     "C1A PCV 4 WHEELER NOT EXCEEDING 6 PASSENGERS": ("0", "T"),
     "C1B PCV 3 WHEELER NOT EXCEEDING 6 PASSENGERS": ("1", ""),
@@ -79,7 +86,7 @@ PCV_SUBCLASS_RULES = {
 # vehicleType (this is how the current master already treats GCV rows).
 KEEP_ACTUAL_GVW_PRODUCTS = {"GCV"}
 
-# Text columns where Excel auto-converted values to dates (e.g. variant "Nov-13").
+# Text columns in the new master where Excel stored values as dates (e.g. variant "Nov-13").
 # These are written as Excel displays them instead of "2013-11-01 00:00:00".
 DATE_FIX_COLUMNS = ["TXT_MANUFACTURER", "TXT_MODEL", "TXT_MODEL_VARIANT"]
 
@@ -104,7 +111,7 @@ def clean_illegal_chars(val):
 
 
 def normalize(val):
-    """Normalise a cell for comparison: trim, collapse spaces, '1497.0' -> '1497', NaN -> ''."""
+    """Normalise a cell for comparison only: trim, collapse spaces, '1497.0' -> '1497', NaN -> ''."""
     if pd.isna(val):
         return ""
     s = re.sub(r"\s+", " ", str(val)).strip()
@@ -115,10 +122,23 @@ def normalize(val):
     return s
 
 
+def norm_key(val):
+    """Upper-case, whitespace-collapsed key for rule matching."""
+    return normalize(val).upper()
+
+
+def read_master(path):
+    """Read a master (CSV or Excel) with every value as text, exactly as stored."""
+    if path.lower().endswith((".xlsx", ".xls")):
+        return pd.read_excel(path, dtype=str, keep_default_na=False)
+    return pd.read_csv(path, dtype=str, keep_default_na=False)
+
+
 def excel_date_text(value, number_format):
     """Render a date cell the way Excel displays it (supports d/dd, mmm, mm, yy/yyyy formats)."""
     fmt = number_format.lower().replace("\\", "").replace('"', "")
-    tokens = [("yyyy", "%Y"), ("yy", "%y"), ("mmm", "%b"), ("mm", "%m"), ("dd", "%d"), ("d", "%#d" if os.name == "nt" else "%-d")]
+    tokens = [("yyyy", "%Y"), ("yy", "%y"), ("mmm", "%b"), ("mm", "%m"),
+              ("dd", "%d"), ("d", "%#d" if os.name == "nt" else "%-d")]
     out, i = "", 0
     while i < len(fmt):
         for tok, code in tokens:
@@ -134,7 +154,6 @@ def excel_date_text(value, number_format):
 
 def fix_excel_dates(path, df, columns):
     """Replace date cells in text columns with the text Excel shows (e.g. 'Nov-13')."""
-    from openpyxl import load_workbook
     wb = load_workbook(path, read_only=True)
     ws = wb.active
     header = [c.value for c in next(ws.iter_rows(max_row=1))]
@@ -154,18 +173,6 @@ def fix_excel_dates(path, df, columns):
             df.loc[mask, c] = ids[mask].map(m)
             print(f"  {c}: {mask.sum()} date-formatted cells converted to text "
                   f"(e.g. {next(iter(m.values()))})")
-
-
-def read_master(path):
-    """Read a master (CSV or Excel) with every value as text, exactly as stored."""
-    if path.lower().endswith((".xlsx", ".xls")):
-        return pd.read_excel(path, dtype=str, keep_default_na=False)
-    return pd.read_csv(path, dtype=str, keep_default_na=False)
-
-
-def norm_key(val):
-    """Upper-case, whitespace-collapsed key for rule matching."""
-    return normalize(val).upper()
 
 
 def apply_rules(df):
@@ -231,7 +238,7 @@ def run(current_path, new_path, out_dir):
     for c in EXTRA_COLUMNS:
         new[c] = new_raw[c]
 
-    # Values written to the final master are kept EXACTLY as in the new master.
+    # Values written to the final master are kept EXACTLY as in the source files.
     # Normalised copies are used only for matching ids and comparing values.
     new = new.fillna("")
     current = current.apply(lambda s: s.map(normalize))
@@ -249,9 +256,9 @@ def run(current_path, new_path, out_dir):
     new = new[new["_id"] != ""].drop_duplicates("_id", keep="first")
 
     # Fuel mapping: BATTERY (any case) -> ELECTRIC
-    battery_mask = new["fuel"].map(norm_key).isin(FUEL_MAP)
-    new.loc[battery_mask, "fuel"] = new.loc[battery_mask, "fuel"].map(lambda v: FUEL_MAP[norm_key(v)])
-    print(f"  fuel mapped BATTERY -> ELECTRIC: {battery_mask.sum()} rows")
+    fuel_mask = new["fuel"].map(norm_key).isin(FUEL_MAP)
+    new.loc[fuel_mask, "fuel"] = new.loc[fuel_mask, "fuel"].map(lambda v: FUEL_MAP[norm_key(v)])
+    print(f"  fuel mapped BATTERY -> ELECTRIC: {fuel_mask.sum()} rows")
 
     print("Applying gvw / vehicleType rules...")
     new_raw_ruled, unmatched_mask = apply_rules(new)          # exact new-master values
@@ -273,7 +280,9 @@ def run(current_path, new_path, out_dir):
     changed.insert(1, "changed_columns",
                    changed_flags.apply(lambda r: ", ".join(r.index[r]), axis=1))
 
-    ordered = ["_id", "changed_columns"] + [f"{c}_{s}" for c in COMPARE_COLUMNS for s in ("old", "new")] + EXTRA_COLUMNS
+    ordered = (["_id", "changed_columns"]
+               + [f"{c}_{s}" for c in COMPARE_COLUMNS for s in ("old", "new")]
+               + EXTRA_COLUMNS)
     changed = changed[ordered].reset_index(drop=True)
     changed_flags = changed_flags.reset_index(drop=True)
 
@@ -290,6 +299,39 @@ def run(current_path, new_path, out_dir):
     change_log = (pd.concat(log_parts, ignore_index=True) if log_parts
                   else pd.DataFrame(columns=["_id", "column", "old_value", "new_value"] + EXTRA_COLUMNS))
 
+    # ------------------------------------------------------------------
+    # Final master:
+    #   - ids already in the current master -> row exactly as in the current master
+    #     (+ PRODUCT / TXT_VEHICLE_SUB_CLASS from the new master)
+    #   - new ids -> row exactly as in the new master (+ fuel mapping and rules)
+    #   - gvw / vehicleType rules applied to existing rows too, where a rule matches
+    #     (GCV / unmatched rows keep the current master's values)
+    # ------------------------------------------------------------------
+    current_exact["_key"] = current_exact["_id"].map(normalize)
+    current_exact = current_exact[current_exact["_key"] != ""].drop_duplicates("_key", keep="first")
+    current_exact = current_exact[current_exact["_key"].isin(new_ids)].copy()  # deleted ids dropped
+    if "vehicleType" not in current_exact.columns:
+        current_exact["vehicleType"] = ""
+
+    ruled = new_raw_ruled.set_index("_id")
+    for c in EXTRA_COLUMNS:
+        current_exact[c] = current_exact["_key"].map(ruled[c])
+
+    prod = ruled["PRODUCT"].map(norm_key)
+    sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
+    rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
+    hit = current_exact["_key"].isin(rule_hit[rule_hit].index)
+    for c in ("gvw", "vehicleType"):
+        new_vals = current_exact.loc[hit, "_key"].map(ruled[c])
+        print(f"  rules: {c} updated on {(current_exact.loc[hit, c] != new_vals).sum()} existing rows")
+        current_exact.loc[hit, c] = new_vals
+
+    existing_part = current_exact[FINAL_COLUMNS]
+    new_part = new_raw_ruled[~new_raw_ruled["_id"].isin(cur_ids)][FINAL_COLUMNS]
+    final_master = pd.concat([existing_part, new_part], ignore_index=True)
+    final_master = final_master.map(clean_illegal_chars)
+    print(f"  final master: {len(existing_part)} rows from current master + {len(new_part)} new rows")
+
     # Summary
     summary_rows = [
         ("Current master rows", len(current)),
@@ -300,7 +342,7 @@ def run(current_path, new_path, out_dir):
         ("Common rows with changes", len(changed)),
         ("Common rows unchanged", len(merged) - len(changed)),
         ("Rows matching no gvw/vehicleType rule", len(rule_unmatched)),
-        ("Final master rows", len(new)),
+        ("Final master rows", len(final_master)),
         ("", ""),
         ("Changes per column", ""),
     ] + [(f"  {c}", int(diff_flags[c].sum())) for c in COMPARE_COLUMNS] + [
@@ -309,42 +351,11 @@ def run(current_path, new_path, out_dir):
     ] + [(f"  {k or '(blank)'}", v) for k, v in new_rows["PRODUCT"].value_counts().items()]
     summary = pd.DataFrame(summary_rows, columns=["metric", "value"])
 
-    # Final master:
-    #   - ids already in the current master -> row exactly as in the current master
-    #     (+ PRODUCT / TXT_VEHICLE_SUB_CLASS from the new master)
-    #   - new ids -> row exactly as in the new master (+ fuel mapping and gvw / vehicleType rules)
-    current_exact["_key"] = current_exact["_id"].map(normalize)
-    current_exact = current_exact[current_exact["_key"] != ""].drop_duplicates("_key", keep="first")
-    current_exact = current_exact[current_exact["_key"].isin(new_ids)]  # deleted ids are dropped
-    if "vehicleType" not in current_exact.columns:
-        current_exact["vehicleType"] = ""
-    extra = new_raw_ruled.set_index("_id")[EXTRA_COLUMNS]
-    for c in EXTRA_COLUMNS:
-        current_exact[c] = current_exact["_key"].map(extra[c])
-    # gvw / vehicleType rules also apply to existing ids (only where a rule matches;
-    # GCV / unmatched rows keep the current master's values)
-    ruled = new_raw_ruled.set_index("_id")
-    prod = ruled["PRODUCT"].map(norm_key)
-    sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
-    rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
-    hit_ids = rule_hit[rule_hit].index
-    m = current_exact["_key"].isin(hit_ids)
-    for c in ("gvw", "vehicleType"):
-        new_vals = current_exact.loc[m, "_key"].map(ruled[c])
-        diff = current_exact.loc[m, c] != new_vals
-        print(f"  rules: {c} updated on {diff.sum()} existing rows")
-        current_exact.loc[m, c] = new_vals
-    existing_part = current_exact[FINAL_COLUMNS]
-    new_part = new_raw_ruled[~new_raw_ruled["_id"].isin(cur_ids)][FINAL_COLUMNS]
-    final_master = pd.concat([existing_part, new_part], ignore_index=True)
-    print(f"  final master: {len(existing_part)} rows from current master + {len(new_part)} new rows")
-
     print("Writing outputs...")
-    final_master = final_master.map(clean_illegal_chars)
+    # CSV (for upload). Do not open-and-save it in Excel: Excel turns "4/47" into dates.
     final_master.to_csv(final_path, index=False)
 
-    # Same data as .xlsx with every cell stored as TEXT, so Excel shows values like
-    # "4/47" or "39-47" exactly instead of auto-converting them to dates (Apr-47).
+    # Same data as .xlsx with every cell stored as TEXT, so Excel shows it exactly.
     with pd.ExcelWriter(final_xlsx_path, engine="openpyxl") as writer:
         final_master.to_excel(writer, sheet_name="master", index=False)
         ws = writer.sheets["master"]
@@ -353,6 +364,7 @@ def run(current_path, new_path, out_dir):
                 cell.number_format = "@"
         autosize(ws)
 
+    # Difference report
     with pd.ExcelWriter(report_path, engine="openpyxl") as writer:
         sheets = {
             "summary": summary,
