@@ -43,10 +43,10 @@ import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (4).csv"
-NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V8.1_12.08.2026_Zoop.xlsx"           
-REPORT_XLSX = "diff_report_liberty_general_12th_Aug.xlsx"
-FINAL_CSV = "final_liberty_general_clean_data_12th_Aug.csv"
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (8).csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V11.1_16.11.2026_Zoop.xlsx"           
+REPORT_XLSX = "diff_report_liberty_general_18th_Nov.xlsx"
+FINAL_CSV = "final_liberty_general_clean_data_18th_Nov.csv"
 
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
