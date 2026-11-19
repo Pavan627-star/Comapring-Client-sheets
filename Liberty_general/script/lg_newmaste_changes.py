@@ -9,11 +9,15 @@ What it does:
        - Builds a unique _id key from vehicle class code + manufacturer code + model code.
        - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.),
          including MANUFACTURER CODE -> make_id and VEHICLE MODEL CODE -> model_id.
+       - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.),
+         including MANUFACTURER CODE -> make_id and VEHICLE MODEL CODE -> model_id.
        - Derives vehicleType and gvw from vehicle class code where not already present.
   2. Loads the current master CSV (already in the standard column format).
   3. Identifies:
        - new_rows    : records in the new master that are absent from the current master.
        - deleted_rows: records in the current master that are absent from the new master.
+       - common rows : matched on _id; updates cc, fuel, seatingCapacity, make_id, model_id
+                       from new master; updates gvw only when the new value is >= 3.
        - common rows : matched on _id; updates cc, fuel, seatingCapacity, make_id, model_id
                        from new master; updates gvw only when the new value is >= 3.
   4. Applies business rules to the final combined dataset:
@@ -70,7 +74,9 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     rename_map = {
         "manufacturer": "make",
         "manufacturer code": "make_id",
+        "manufacturer code": "make_id",
         "vehicle model": "model",
+        "vehicle model code": "model_id",
         "vehicle model code": "model_id",
         "variant": "variant",
         "cubic capacity": "cc",
@@ -91,7 +97,14 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
         if c in df.columns:
             df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
 
+    # code columns come from the new master as the authoritative source for make_id / model_id
+    for c in ['make_id', 'model_id']:
+        if c in df.columns:
+            df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
+
     # keep required columns
+    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
+                 'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     for c in keep_cols:
@@ -115,6 +128,7 @@ def load_current(current_path: Path) -> pd.DataFrame:
             if col not in df.columns:
                 raise KeyError("Current master missing _id and no code columns to build it.")
 
+    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'vehicleType', 'seatingCapacity', 'veh_class_desc', 'class_code']
     for c in keep_cols:
@@ -197,8 +211,14 @@ def main():
         'cc_new', 'fuel_new', 'gvw_new', 'seatingCapacity_new',
         'veh_class_desc_new', 'class_code_new',
         'make_id_new', 'model_id_new'
+        'veh_class_desc_new', 'class_code_new',
+        'make_id_new', 'model_id_new'
     ]].copy()
 
+    # codes come from the new master; the _id key (class~~make~~model) is the fallback
+    id_parts = corrected_old['_id'].str.split('~~', expand=True)
+    corrected_old['make_id'] = corrected_old['make_id_new'].fillna(id_parts[1])
+    corrected_old['model_id'] = corrected_old['model_id_new'].fillna(id_parts[2])
     # codes come from the new master; the _id key (class~~make~~model) is the fallback
     id_parts = corrected_old['_id'].str.split('~~', expand=True)
     corrected_old['make_id'] = corrected_old['make_id_new'].fillna(id_parts[1])
@@ -213,6 +233,7 @@ def main():
     corrected_old['class_code'] = corrected_old['class_code_new']
     corrected_old_final = corrected_old[[
         '_id', 'make_old', 'make_id', 'model_old', 'model_id', 'variant_old',
+        '_id', 'make_old', 'make_id', 'model_old', 'model_id', 'variant_old',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
     ]].rename(columns={
@@ -222,6 +243,7 @@ def main():
     })
 
     new_only_final = new_only[[
+        '_id', 'make', 'make_id', 'model', 'model_id', 'variant',
         '_id', 'make', 'make_id', 'model', 'model_id', 'variant',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
