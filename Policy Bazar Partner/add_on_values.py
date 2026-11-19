@@ -11,7 +11,7 @@ import pandas as pd
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-INPUT_FILE = r"C:/Users/Mansi/Downloads/MMV_New_Records_20260626_060009.xlsx"
+INPUT_FILE = r"D:\Comapring-Client-sheets\Policy Bazar Partner\MMV_New_Records_20260719_060015.xlsx"
 OUTPUT_FILE = os.path.join(SCRIPT_DIR, "new_add_on_26th_June.csv")
 
 # source column name -> target column name

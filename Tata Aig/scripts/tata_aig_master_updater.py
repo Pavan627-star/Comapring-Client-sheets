@@ -39,7 +39,7 @@ def run_comparison(current_master_path, new_master_path, report_excel_path, fina
         print("Mapping columns for new master...")
         try:
             new_rows_filtered = pd.DataFrame({
-                '_id': new_master['NUM_MODEL_VARIANT_CODE'], 'make': new_master['TXT_MANUFACTURERNAME'],
+                '_id': new_master['NUM_MODEL_VARIANT_CODE'], 'make': new_master['TXT_MANUFACTURER'],
                 'model': new_master['TXT_MODEL'], 'variant': new_master['TXT_MODEL_VARIANT'],
                 'cc': new_master['NUM_CUBIC_CAPACITY'], 'fuel': new_master['TXT_FUEL_TYPE'],
                 'seatingCapacity': new_master['NUM_SEATING_CAPACITY'], 'gvw': new_master['NUM_GROSS_VEHICLE_WEIGHT'],
@@ -121,9 +121,9 @@ def run_comparison(current_master_path, new_master_path, report_excel_path, fina
         print(f"An error occurred: {e}")
 
 if __name__ == '__main__':
-    CURRENT_MASTER = 'tata_aig_current_master.csv'
-    NEW_MASTER = 'new_master.xlsx'
-    FINAL_CSV = 'clean_tata_aig_master.csv'
-    REPORT_EXCEL = 'tata_aig_comparison_report.xlsx'
+    CURRENT_MASTER = r'C:\Users\Mansi\Downloads\61555d800552cf001eb05165 - 61555d800552cf001eb05165.csv (4).csv'
+    NEW_MASTER = r'C:\Users\Mansi\Downloads\Tagic  BRE Master.xlsx'
+    FINAL_CSV = 'clean_tata_aig_master_17th_Nov.csv'
+    REPORT_EXCEL = 'tata_aig_comparison_report_17th_Nov.xlsx'
 
     run_comparison(CURRENT_MASTER, NEW_MASTER, REPORT_EXCEL, FINAL_CSV)
