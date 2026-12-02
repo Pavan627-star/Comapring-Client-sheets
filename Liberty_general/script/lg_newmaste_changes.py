@@ -47,10 +47,11 @@ import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (8).csv"
-NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V11.1_16.11.2026_Zoop.xlsx"           
-REPORT_XLSX = "diff_report_liberty_general_18th_Nov.xlsx"
-FINAL_CSV = "final_liberty_general_clean_data_18th_Nov.csv"
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (9).csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V11.2_30.11.2026_Zoop.xlsx"           
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPORT_XLSX = SCRIPT_DIR / "diff_report_liberty_general_2nd_Dec.xlsx"
+FINAL_CSV = SCRIPT_DIR / "Liberty_General_Updated_Master_2nd_Dec.csv"
 
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
@@ -97,14 +98,9 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
         if c in df.columns:
             df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
 
-    # code columns come from the new master as the authoritative source for make_id / model_id
-    for c in ['make_id', 'model_id']:
-        if c in df.columns:
-            df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
-
     # keep required columns
-    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
-                 'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
+    # keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
+    #              'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     for c in keep_cols:
@@ -128,7 +124,7 @@ def load_current(current_path: Path) -> pd.DataFrame:
             if col not in df.columns:
                 raise KeyError("Current master missing _id and no code columns to build it.")
 
-    keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
+    # keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'vehicleType', 'seatingCapacity', 'veh_class_desc', 'class_code']
     for c in keep_cols:
@@ -211,14 +207,8 @@ def main():
         'cc_new', 'fuel_new', 'gvw_new', 'seatingCapacity_new',
         'veh_class_desc_new', 'class_code_new',
         'make_id_new', 'model_id_new'
-        'veh_class_desc_new', 'class_code_new',
-        'make_id_new', 'model_id_new'
     ]].copy()
 
-    # codes come from the new master; the _id key (class~~make~~model) is the fallback
-    id_parts = corrected_old['_id'].str.split('~~', expand=True)
-    corrected_old['make_id'] = corrected_old['make_id_new'].fillna(id_parts[1])
-    corrected_old['model_id'] = corrected_old['model_id_new'].fillna(id_parts[2])
     # codes come from the new master; the _id key (class~~make~~model) is the fallback
     id_parts = corrected_old['_id'].str.split('~~', expand=True)
     corrected_old['make_id'] = corrected_old['make_id_new'].fillna(id_parts[1])
@@ -233,7 +223,6 @@ def main():
     corrected_old['class_code'] = corrected_old['class_code_new']
     corrected_old_final = corrected_old[[
         '_id', 'make_old', 'make_id', 'model_old', 'model_id', 'variant_old',
-        '_id', 'make_old', 'make_id', 'model_old', 'model_id', 'variant_old',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
     ]].rename(columns={
@@ -243,7 +232,6 @@ def main():
     })
 
     new_only_final = new_only[[
-        '_id', 'make', 'make_id', 'model', 'model_id', 'variant',
         '_id', 'make', 'make_id', 'model', 'model_id', 'variant',
         'cc', 'fuel', 'gvw', 'vehicleType', 'seatingCapacity',
         'veh_class_desc', 'class_code'
