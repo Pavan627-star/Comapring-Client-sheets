@@ -9,11 +9,15 @@ What it does:
        - Builds a unique _id key from vehicle class code + manufacturer code + model code.
        - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.),
          including MANUFACTURER CODE -> make_id and VEHICLE MODEL CODE -> model_id.
+       - Renames columns to a standard set (make, model, variant, cc, fuel, gvw, etc.),
+         including MANUFACTURER CODE -> make_id and VEHICLE MODEL CODE -> model_id.
        - Derives vehicleType and gvw from vehicle class code where not already present.
   2. Loads the current master CSV (already in the standard column format).
   3. Identifies:
        - new_rows    : records in the new master that are absent from the current master.
        - deleted_rows: records in the current master that are absent from the new master.
+       - common rows : matched on _id; updates cc, fuel, seatingCapacity, make_id, model_id
+                       from new master; updates gvw only when the new value is >= 3.
        - common rows : matched on _id; updates cc, fuel, seatingCapacity, make_id, model_id
                        from new master; updates gvw only when the new value is >= 3.
   4. Applies business rules to the final combined dataset:
@@ -43,10 +47,11 @@ import pandas as pd
 from pathlib import Path
 
 # loading data files and save data files
-CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (8).csv"
-NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V11.1_16.11.2026_Zoop.xlsx"           
-REPORT_XLSX = "diff_report_liberty_general_18th_Nov.xlsx"
-FINAL_CSV = "final_liberty_general_clean_data_18th_Nov.csv"
+CURRENT_MASTER = "C:\\Users\\Mansi\\Downloads\\62fcbfec4a4f02001ece91a3 - 62fcbfec4a4f02001ece91a3.csv (9).csv"
+NEW_MASTER = "C:\\Users\\Mansi\\Downloads\\LGI_Make Model Variant Master_V11.2_30.11.2026_Zoop.xlsx"           
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPORT_XLSX = SCRIPT_DIR / "diff_report_liberty_general_2nd_Dec.xlsx"
+FINAL_CSV = SCRIPT_DIR / "Liberty_General_Updated_Master_2nd_Dec.csv"
 
 
 def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
@@ -70,7 +75,9 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
     rename_map = {
         "manufacturer": "make",
         "manufacturer code": "make_id",
+        "manufacturer code": "make_id",
         "vehicle model": "model",
+        "vehicle model code": "model_id",
         "vehicle model code": "model_id",
         "variant": "variant",
         "cubic capacity": "cc",
@@ -92,6 +99,8 @@ def load_and_normalize_new(new_path: Path) -> pd.DataFrame:
             df[c] = df[c].astype(str).str.strip().replace({'': pd.NA, 'nan': pd.NA, 'NA': pd.NA})
 
     # keep required columns
+    # keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
+    #              'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'seatingCapacity', 'vehicleType', 'veh_class_desc', 'class_code']
     for c in keep_cols:
@@ -115,6 +124,7 @@ def load_current(current_path: Path) -> pd.DataFrame:
             if col not in df.columns:
                 raise KeyError("Current master missing _id and no code columns to build it.")
 
+    # keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
     keep_cols = ['_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel', 'gvw',
                  'vehicleType', 'seatingCapacity', 'veh_class_desc', 'class_code']
     for c in keep_cols:
