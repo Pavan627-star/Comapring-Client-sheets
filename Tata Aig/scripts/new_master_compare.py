@@ -39,8 +39,8 @@ from openpyxl.styles import Font, PatternFill
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_CURRENT = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165.xlsx"
-DEFAULT_NEW = r"C:\Users\Mansi\Downloads\Tagic  BRE Master.xlsx"
+DEFAULT_CURRENT = r"C:\Users\Mansi\Downloads\61555d800552cf001eb05165 - 61555d800552cf001eb05165.csv (5).csv"
+DEFAULT_NEW = r"C:\Users\Mansi\Downloads\BRE Master (2).xlsx"
 DEFAULT_OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output")
 
 # current-master column -> new-master column
@@ -56,15 +56,23 @@ COLUMN_MAP = {
     "gvw": "NUM_GROSS_VEHICLE_WEIGHT",
     "fuel": "TXT_FUEL_TYPE",
 }
-EXTRA_COLUMNS = ["PRODUCT", "TXT_VEHICLE_SUB_CLASS"]
+# EXTRA_COLUMNS = ["PRODUCT", "TXT_VEHICLE_SUB_CLASS"]
 
-# Columns compared between the two masters (gvw / vehicleType are compared AFTER rules)
+EXTRA_COLUMNS = ["NUM_PRODUCT_CODE", "TXT_BODY_TYPE","TXT_SEGMENT"]
+
+# Columns compared between the two masters.
+# vehicleType is not compared: the new master has no such column and the final
+# master keeps vehicleType exactly as in the current master.
 COMPARE_COLUMNS = ["make", "make_id", "model", "model_id", "variant", "cc",
-                   "seatingCapacity", "gvw", "fuel", "vehicleType"]
+                   "seatingCapacity", "gvw", "fuel"]
+
+# FINAL_COLUMNS = ["_id", "make", "make_id", "model", "model_id", "variant", "cc",
+#                  "fuel", "seatingCapacity", "gvw", "vehicleType",
+#                  "PRODUCT", "TXT_VEHICLE_SUB_CLASS"]
 
 FINAL_COLUMNS = ["_id", "make", "make_id", "model", "model_id", "variant", "cc",
                  "fuel", "seatingCapacity", "gvw", "vehicleType",
-                 "PRODUCT", "TXT_VEHICLE_SUB_CLASS"]
+                 "NUM_PRODUCT_CODE", "TXT_BODY_TYPE","TXT_SEGMENT"]
 
 # PRODUCT-level rules: PRODUCT -> (gvw, vehicleType)
 PRODUCT_RULES = {
@@ -260,10 +268,13 @@ def run(current_path, new_path, out_dir):
     new.loc[fuel_mask, "fuel"] = new.loc[fuel_mask, "fuel"].map(lambda v: FUEL_MAP[norm_key(v)])
     print(f"  fuel mapped BATTERY -> ELECTRIC: {fuel_mask.sum()} rows")
 
-    print("Applying gvw / vehicleType rules...")
-    new_raw_ruled, unmatched_mask = apply_rules(new)          # exact new-master values
+    # PRODUCT rules disabled (new master has no PRODUCT / TXT_VEHICLE_SUB_CLASS columns).
+    # print("Applying gvw / vehicleType rules...")
+    # new_raw_ruled, unmatched_mask = apply_rules(new)          # exact new-master values
+    # rule_unmatched = new_raw_ruled[unmatched_mask]
+    new["vehicleType"] = ""   # new ids: no vehicleType source in the new master -> blank
+    new_raw_ruled = new                                       # exact new-master values
     new = new_raw_ruled.apply(lambda s: s.map(normalize))     # normalised, for comparison only
-    rule_unmatched = new_raw_ruled[unmatched_mask]
 
     print("Comparing on _id...")
     cur_ids, new_ids = set(current["_id"]), set(new["_id"])
@@ -294,7 +305,7 @@ def run(current_path, new_path, out_dir):
             log_parts.append(pd.DataFrame({
                 "_id": sub["_id"], "column": c,
                 "old_value": sub[f"{c}_old"], "new_value": sub[f"{c}_new"],
-                "PRODUCT": sub["PRODUCT"], "TXT_VEHICLE_SUB_CLASS": sub["TXT_VEHICLE_SUB_CLASS"],
+                **{e: sub[e] for e in EXTRA_COLUMNS},
             }))
     change_log = (pd.concat(log_parts, ignore_index=True) if log_parts
                   else pd.DataFrame(columns=["_id", "column", "old_value", "new_value"] + EXTRA_COLUMNS))
@@ -302,10 +313,8 @@ def run(current_path, new_path, out_dir):
     # ------------------------------------------------------------------
     # Final master:
     #   - ids already in the current master -> row exactly as in the current master
-    #     (+ PRODUCT / TXT_VEHICLE_SUB_CLASS from the new master)
-    #   - new ids -> row exactly as in the new master (+ fuel mapping and rules)
-    #   - gvw / vehicleType rules applied to existing rows too, where a rule matches
-    #     (GCV / unmatched rows keep the current master's values)
+    #     (incl. gvw and vehicleType) + EXTRA_COLUMNS from the new master
+    #   - new ids -> row exactly as in the new master (+ fuel mapping), vehicleType blank
     # ------------------------------------------------------------------
     current_exact["_key"] = current_exact["_id"].map(normalize)
     current_exact = current_exact[current_exact["_key"] != ""].drop_duplicates("_key", keep="first")
@@ -317,14 +326,15 @@ def run(current_path, new_path, out_dir):
     for c in EXTRA_COLUMNS:
         current_exact[c] = current_exact["_key"].map(ruled[c])
 
-    prod = ruled["PRODUCT"].map(norm_key)
-    sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
-    rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
-    hit = current_exact["_key"].isin(rule_hit[rule_hit].index)
-    for c in ("gvw", "vehicleType"):
-        new_vals = current_exact.loc[hit, "_key"].map(ruled[c])
-        print(f"  rules: {c} updated on {(current_exact.loc[hit, c] != new_vals).sum()} existing rows")
-        current_exact.loc[hit, c] = new_vals
+    # PRODUCT rules on existing rows disabled - gvw / vehicleType stay as in the current master.
+    # prod = ruled["PRODUCT"].map(norm_key)
+    # sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
+    # rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
+    # hit = current_exact["_key"].isin(rule_hit[rule_hit].index)
+    # for c in ("gvw", "vehicleType"):
+    #     new_vals = current_exact.loc[hit, "_key"].map(ruled[c])
+    #     print(f"  rules: {c} updated on {(current_exact.loc[hit, c] != new_vals).sum()} existing rows")
+    #     current_exact.loc[hit, c] = new_vals
 
     existing_part = current_exact[FINAL_COLUMNS]
     new_part = new_raw_ruled[~new_raw_ruled["_id"].isin(cur_ids)][FINAL_COLUMNS]
@@ -341,14 +351,13 @@ def run(current_path, new_path, out_dir):
         ("Rows deleted", len(deleted_rows)),
         ("Common rows with changes", len(changed)),
         ("Common rows unchanged", len(merged) - len(changed)),
-        ("Rows matching no gvw/vehicleType rule", len(rule_unmatched)),
         ("Final master rows", len(final_master)),
         ("", ""),
         ("Changes per column", ""),
     ] + [(f"  {c}", int(diff_flags[c].sum())) for c in COMPARE_COLUMNS] + [
         ("", ""),
-        ("New rows by PRODUCT", ""),
-    ] + [(f"  {k or '(blank)'}", v) for k, v in new_rows["PRODUCT"].value_counts().items()]
+        (f"New rows by {EXTRA_COLUMNS[0]}", ""),
+    ] + [(f"  {k or '(blank)'}", v) for k, v in new_rows[EXTRA_COLUMNS[0]].value_counts().items()]
     summary = pd.DataFrame(summary_rows, columns=["metric", "value"])
 
     print("Writing outputs...")
@@ -372,7 +381,7 @@ def run(current_path, new_path, out_dir):
             "deleted_rows": deleted_rows,
             "changed_rows": changed,
             "change_log": change_log,
-            "rule_unmatched": rule_unmatched[FINAL_COLUMNS],
+            # "rule_unmatched": rule_unmatched[FINAL_COLUMNS],   # PRODUCT rules disabled
         }
         for name, df in sheets.items():
             df.map(clean_illegal_chars).to_excel(writer, sheet_name=name, index=False)
