@@ -4,8 +4,8 @@ import numpy as np
 def load_data(new_master_path, current_master_path):
     """Loads new and current master data from CSV files."""
     try:
-        new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new_25th_June.csv")
-        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\631878a24ea5f1001e2eb0cd - 631878a24ea5f1001e2eb0cd.csv (1).csv")
+        new_master_raw = pd.read_csv(r"C:\mapper\Comapring-Client-sheets\icic_lombard_changes\compare_changes\output_new_7th_Dec.csv")
+        current_master = pd.read_csv(r"C:\Users\Mansi\Downloads\631878a24ea5f1001e2eb0cd - 631878a24ea5f1001e2eb0cd.csv (36).csv")
         print("--- Initial Data Loading ---")
         print(f"Current Master Records: {len(current_master)}")
         print(f"New Master Records: {len(new_master_raw)}")
@@ -219,10 +219,10 @@ def assemble_and_save(untouched_rows, updated_rows, new_rows, final_cols, output
 def main():
     """Main function to run the data processing pipeline."""
     # Configuration
-    new_master_path = "C:\\mapper\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output_new_25th_June.csv"
-    current_master_path = "C:\\Users\\Mansi\\Downloads\\631878a24ea5f1001e2eb0cd - 631878a24ea5f1001e2eb0cd.csv (1).csv"
-    output_path = 'icic sheet updated_version2_25th_June.csv'
-    report_path = 'gvw_vehicleType_updates_25th_June.csv'
+    new_master_path = "C:\\mapper\\Comapring-Client-sheets\\icic_lombard_changes\\compare_changes\\output_new_7th_Dec.csv"
+    current_master_path = "C:\\Users\\Mansi\\Downloads\\631878a24ea5f1001e2eb0cd - 631878a24ea5f1001e2eb0cd.csv (36).csv"
+    output_path = 'ICIC_Lombard_Updated_Master_7th_Dec.csv'
+    report_path = 'gvw_vehicleType_updates_7th_Dec.csv'
     final_cols = [
         '_id', 'make', 'make_id', 'model', 'model_id', 'variant', 'cc', 'fuel',
         'seatingCapacity', 'NO_OF_WHEELS', 'gvw', 'vehicleType', 'CLASS_CODE'
@@ -244,7 +244,7 @@ def main():
     final_clean_data = assemble_and_save(untouched, updated, additions, final_cols, output_path, report_path)
 
     # Generate Excel Diff Report
-    REPORT_XLSX = '25th_June_diff_report.xlsx'
+    REPORT_XLSX = '7th_Dec_diff_report.xlsx'
 
     deleted_rows = current_master[current_master['_id'].isin(ids_to_delete)]
     new_only_final = new_master[new_master['_id'].isin(ids_to_add)]
