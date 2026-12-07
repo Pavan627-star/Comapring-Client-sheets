@@ -268,12 +268,8 @@ def run(current_path, new_path, out_dir):
     new.loc[fuel_mask, "fuel"] = new.loc[fuel_mask, "fuel"].map(lambda v: FUEL_MAP[norm_key(v)])
     print(f"  fuel mapped BATTERY -> ELECTRIC: {fuel_mask.sum()} rows")
 
-    # PRODUCT rules disabled (new master has no PRODUCT / TXT_VEHICLE_SUB_CLASS columns).
-    # print("Applying gvw / vehicleType rules...")
-    # new_raw_ruled, unmatched_mask = apply_rules(new)          # exact new-master values
-    # rule_unmatched = new_raw_ruled[unmatched_mask]
-    new["vehicleType"] = ""   # new ids: no vehicleType source in the new master -> blank
-    new_raw_ruled = new                                       # exact new-master values
+    print("Applying gvw / vehicleType rules...")
+    new_raw_ruled, unmatched_mask = apply_rules(new)          # exact new-master values
     new = new_raw_ruled.apply(lambda s: s.map(normalize))     # normalised, for comparison only
 
     print("Comparing on _id...")
@@ -313,8 +309,10 @@ def run(current_path, new_path, out_dir):
     # ------------------------------------------------------------------
     # Final master:
     #   - ids already in the current master -> row exactly as in the current master
-    #     (incl. gvw and vehicleType) + EXTRA_COLUMNS from the new master
-    #   - new ids -> row exactly as in the new master (+ fuel mapping), vehicleType blank
+    #     (+ PRODUCT / TXT_VEHICLE_SUB_CLASS from the new master)
+    #   - new ids -> row exactly as in the new master (+ fuel mapping and rules)
+    #   - gvw / vehicleType rules applied to existing rows too, where a rule matches
+    #     (GCV / unmatched rows keep the current master's values)
     # ------------------------------------------------------------------
     current_exact["_key"] = current_exact["_id"].map(normalize)
     current_exact = current_exact[current_exact["_key"] != ""].drop_duplicates("_key", keep="first")
@@ -326,15 +324,14 @@ def run(current_path, new_path, out_dir):
     for c in EXTRA_COLUMNS:
         current_exact[c] = current_exact["_key"].map(ruled[c])
 
-    # PRODUCT rules on existing rows disabled - gvw / vehicleType stay as in the current master.
-    # prod = ruled["PRODUCT"].map(norm_key)
-    # sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
-    # rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
-    # hit = current_exact["_key"].isin(rule_hit[rule_hit].index)
-    # for c in ("gvw", "vehicleType"):
-    #     new_vals = current_exact.loc[hit, "_key"].map(ruled[c])
-    #     print(f"  rules: {c} updated on {(current_exact.loc[hit, c] != new_vals).sum()} existing rows")
-    #     current_exact.loc[hit, c] = new_vals
+    prod = ruled["PRODUCT"].map(norm_key)
+    sub = ruled["TXT_VEHICLE_SUB_CLASS"].map(norm_key)
+    rule_hit = prod.isin(PRODUCT_RULES) | ((prod == "PCV") & sub.isin(PCV_SUBCLASS_RULES))
+    hit = current_exact["_key"].isin(rule_hit[rule_hit].index)
+    for c in ("gvw", "vehicleType"):
+        new_vals = current_exact.loc[hit, "_key"].map(ruled[c])
+        print(f"  rules: {c} updated on {(current_exact.loc[hit, c] != new_vals).sum()} existing rows")
+        current_exact.loc[hit, c] = new_vals
 
     existing_part = current_exact[FINAL_COLUMNS]
     new_part = new_raw_ruled[~new_raw_ruled["_id"].isin(cur_ids)][FINAL_COLUMNS]
@@ -351,6 +348,7 @@ def run(current_path, new_path, out_dir):
         ("Rows deleted", len(deleted_rows)),
         ("Common rows with changes", len(changed)),
         ("Common rows unchanged", len(merged) - len(changed)),
+        ("Rows matching no gvw/vehicleType rule", len(rule_unmatched)),
         ("Final master rows", len(final_master)),
         ("", ""),
         ("Changes per column", ""),
